@@ -69,6 +69,11 @@ Two properties tune the security auto-configuration:
 > leaves the admin endpoints unprotected. If your application intentionally guards them some other way,
 > set `spring.jpa-admin.method-security=false`.
 
+## Auto-configuration order
+`spring.jpa-admin.auto-configuration-order` (default: `Ordered.LOWEST_PRECEDENCE`) controls where the admin site auto-configuration sits in Spring Boot's ordering.
+`JpaAdminAutoConfiguration` implements `Ordered` and returns this value, so by default it is applied *after* the application's own configuration.
+Almost every admin bean is declared `@ConditionalOnMissingBean`, so your own definitions win.
+
 ## Quick start
 To quickly grasp the capabilities of Spring JPA Admin, we recommend exploring the included `demo` application.
 This application serves as a practical showcase of various features, allowing you to replicate and customize them in your own project.  
@@ -101,6 +106,34 @@ public class DemoUser implements Serializable {
 ```
 Once you've added the `@AdminModel` annotation, navigate to the admin site (`/admin/DemoUser/`) and see if it works: 
 ![Demo User list view](media/listview-001.png)  
+
+### Grouping Models with `@AdminPackage`
+By default all registered models share a single, ungrouped list on the admin index. To organize them
+into labeled sections, annotate a package with `@AdminPackage` in its `package-info.java`; every
+`@AdminModel` whose entity (or [externalized](#externalized-configuration) admin model) lives in that
+package is grouped under the given label:
+```java
+@AdminPackage(label = "demo.package.blog")
+package com.pocketcombats.admin.demo.blog.entity;
+
+import com.pocketcombats.admin.AdminPackage;
+```
+`label` is a localization key resolved through `MessageSource` (see [Localization](#localization)),
+falling back to the literal when no message is defined. Distinct packages that share the same label
+merge into a single group.
+
+Groups render with the default (unannotated) group first, followed by the labeled groups ordered by
+their package-level `@Priority` (higher value first), then by package name. Add `@Priority` alongside
+`@AdminPackage` to pin important groups near the top:
+```java
+@AdminPackage(label = "demo.package.blog")
+@Priority(100)
+package com.pocketcombats.admin.demo.blog.entity;
+
+import com.pocketcombats.admin.AdminPackage;
+import jakarta.annotation.Priority;
+```
+Within a group, models are ordered by their own `@Priority` (higher first), then by model name.
 
 ### Customizing List View
 The first column is always a link leading to the edit form, but we'll cover that later.
