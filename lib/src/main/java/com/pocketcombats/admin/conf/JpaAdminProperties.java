@@ -11,7 +11,7 @@ public class JpaAdminProperties {
     /**
      * Gates {@link JpaAdminMethodSecurityConfiguration}. The auto-configuration reads the property
      * through this constant before binding happens, which is why {@link #isMethodSecurity()} has no
-     * callers — the getter documents the property and feeds IDE configuration metadata.
+     * callers.
      */
     public static final String METHOD_SECURITY_PROPERTY = "spring.jpa-admin.method-security";
 
@@ -21,14 +21,58 @@ public class JpaAdminProperties {
      */
     public static final String CONFIGURE_SECURITY_PROPERTY = "spring.jpa-admin.configure-security";
 
+    /**
+     * Order of the admin auto-configuration among Spring Boot's ordered auto-configurations.
+     * Defaults to the lowest precedence, so the application's own configuration takes priority.
+     */
     private final int autoConfigurationOrder;
+
+    /**
+     * Whether to disable the entity change-history feature.
+     */
     private final boolean disableHistory;
+
+    /**
+     * Number of recent history entries to show on the admin index page.
+     */
     private final int historySize;
+
+    /**
+     * The most options a to-one field preloads into a select box. When the target has more rows, the
+     * field renders as searchable autocomplete if it can, otherwise a select capped at this many
+     * options (plus the current selection) with a "more exist" note. 0 always autocompletes when
+     * possible; a negative value opts out entirely (an uncapped select box).
+     */
     private final int maxPreloadedOptions;
+
+    /**
+     * Upper bound on the id probe that computes the "N of M" note for a truncated to-one preload.
+     * Once a target table is known to exceed max-preloaded-options, the total is only counted up to
+     * this many rows; past it the note reports "M+" rather than scanning the whole (by definition
+     * large) table. Must be at least 1.
+     */
     private final int maxCountedOptions;
+
+    /**
+     * Page size for to-one field autocomplete option queries.
+     */
     private final int autocompletePageSize;
+
+    /**
+     * Whether the admin site enables @Secured method security. Set to false if the application
+     * enables @Secured support itself, e.g. via its own @EnableMethodSecurity(securedEnabled = true).
+     */
     private final boolean methodSecurity;
+
+    /**
+     * Whether the admin site contributes its own security filter chain configuration. Set to false
+     * to manage security filter chains entirely in the application.
+     */
     private final boolean configureSecurity;
+
+    /**
+     * View template overrides for the admin UI.
+     */
     private final Templates templates;
 
     public JpaAdminProperties(
@@ -83,22 +127,10 @@ public class JpaAdminProperties {
         return historySize;
     }
 
-    /**
-     * The most options a to-one field preloads into a {@code <select>}. When the target has more
-     * rows, the field renders as searchable autocomplete if it can, otherwise a select capped at
-     * this many options (plus the current selection) with a "more exist" note. {@code 0} always
-     * autocompletes when possible; negative opts out entirely (an uncapped select box).
-     */
     public int getMaxPreloadedOptions() {
         return maxPreloadedOptions;
     }
 
-    /**
-     * Upper bound on the id probe that computes the "N of M" note for a truncated to-one preload.
-     * Once a target table is known to exceed {@link #getMaxPreloadedOptions()}, the total is only
-     * counted up to this many rows; past it the note reports "M+" rather than scanning the whole
-     * (by definition large) table. Must be at least {@code 1}.
-     */
     public int getMaxCountedOptions() {
         return maxCountedOptions;
     }
@@ -107,20 +139,10 @@ public class JpaAdminProperties {
         return autocompletePageSize;
     }
 
-    /**
-     * Whether the admin site enables {@code @Secured} method security
-     * (see {@link JpaAdminMethodSecurityConfiguration}). Set to {@code false} if the
-     * application enables {@code @Secured} support itself.
-     */
     public boolean isMethodSecurity() {
         return methodSecurity;
     }
 
-    /**
-     * Whether the admin site contributes its own security filter chain configuration
-     * (see {@link JpaAdminSecurityConfiguration}). Set to {@code false} to manage
-     * security filter chains entirely in the application.
-     */
     public boolean isConfigureSecurity() {
         return configureSecurity;
     }
@@ -129,6 +151,14 @@ public class JpaAdminProperties {
         return templates;
     }
 
+    /**
+     * View template overrides for the admin UI.
+     *
+     * @param index        template name for the admin index page
+     * @param list         template name for the list view
+     * @param form         template name for the edit form
+     * @param actionPrompt template name for the bulk-action confirmation prompt
+     */
     public record Templates(
             @DefaultValue("admin/index") String index,
             @DefaultValue("admin/list") String list,
