@@ -6,6 +6,16 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * Customizes how a single model field is presented in the admin list view and edit form.
+ * <p>
+ * Besides entity attributes, may annotate methods to define computed, read-only custom fields
+ * referenced by name from {@link AdminModel#listFields()}: a no-arg getter on the entity, or —
+ * on an externalized admin model class — a method taking the entity as its single parameter.
+ * <p>
+ * To customize an entity attribute without annotating the entity itself, use
+ * {@link AdminModel#fieldOverrides()}.
+ */
 @Target({ElementType.FIELD, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
@@ -61,6 +71,9 @@ public @interface AdminField {
      * When the target has more rows than this, the field renders as a searchable autocomplete if
      * it can; otherwise it preloads the first N (always keeping the current selection) and shows
      * a "more exist" note.
+     * Autocomplete requires the target to be a registered admin model with
+     * {@link AdminModel#searchFields()}; fields rendered by a custom {@link #template()} and
+     * composite identifiers can't autocomplete.
      * Defaults to {@link #INHERIT}, which inherits the model-wide setting; any other value
      * overrides it. {@code 0} always autocompletes when possible; a negative value (such as
      * {@code -1}) opts out entirely — an uncapped {@code <select>}, never an autocomplete.
@@ -80,7 +93,10 @@ public @interface AdminField {
     String sortBy() default "";
 
     /**
-     * Custom template for this field.
+     * Custom Thymeleaf fragment rendering this form field. Built-in widgets:
+     * {@code admin/widget/checkbox}, {@code admin/widget/embedded}, {@code admin/widget/multiselect},
+     * {@code admin/widget/multiselect_checkboxes}, {@code admin/widget/select},
+     * {@code admin/widget/text}, {@code admin/widget/textarea}, {@code admin/widget/toone}.
      */
     String template() default "";
 
