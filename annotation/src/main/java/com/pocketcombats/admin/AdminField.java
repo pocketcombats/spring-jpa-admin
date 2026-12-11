@@ -96,7 +96,8 @@ public @interface AdminField {
      * Custom Thymeleaf fragment rendering this form field. Built-in widgets:
      * {@code admin/widget/checkbox}, {@code admin/widget/embedded}, {@code admin/widget/multiselect},
      * {@code admin/widget/multiselect_checkboxes}, {@code admin/widget/select},
-     * {@code admin/widget/text}, {@code admin/widget/textarea}, {@code admin/widget/toone}.
+     * {@code admin/widget/text}, {@code admin/widget/textarea}, {@code admin/widget/toone},
+     * {@code admin/widget/temporal}.
      */
     String template() default "";
 

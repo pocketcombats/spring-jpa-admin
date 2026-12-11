@@ -5,6 +5,7 @@ import com.pocketcombats.admin.AdminFieldOverride;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.AdminModelField;
 import com.pocketcombats.admin.core.field.AdminFormFieldSingularValueAccessor;
+import com.pocketcombats.admin.core.field.TemporalFormFieldValueAccessor;
 import com.pocketcombats.admin.core.search.SearchPredicateFactory;
 import com.pocketcombats.admin.test.JpaTestHarness;
 import com.pocketcombats.admin.test.JpaTestUtils;
@@ -137,6 +138,14 @@ class FieldFactoryTest {
 
         assertFalse(field.valueAccessor().isWritable(), "computed fields without a setter must be read-only");
         assertEquals("Preview", field.valueAccessor().readValue(new TestPost(1L)));
+    }
+
+    // FieldFactory only picks the accessor; how accessors convert values is covered by their own tests
+    @Test
+    void temporalAttributeBindsNatively() {
+        AdminModelField field = formField(PlainModel.class, 100, TestPost.class, "postTime");
+
+        assertInstanceOf(TemporalFormFieldValueAccessor.class, field.valueAccessor());
     }
 
     private AdminModelField adminModelFormField(NoteAdminModel adminModel, String fieldName) {

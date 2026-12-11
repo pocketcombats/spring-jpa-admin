@@ -440,6 +440,19 @@ Field templates are simple [Thymeleaf fragments](https://www.thymeleaf.org/doc/a
 > [removed in Spring Framework 7](https://github.com/spring-projects/spring-framework/wiki/Upgrading-to-Spring-Framework-7.0),
 > so touching either of them fails at runtime.
 
+#### Date and Time Fields
+Standard `java.time` attributes render as native browser inputs via `admin/widget/temporal`:
+- `LocalDate` as `<input type="date">`
+- `LocalTime` as `<input type="time" step="1">`
+- `LocalDateTime`, `Instant`, `OffsetDateTime`, and `ZonedDateTime` as `<input type="datetime-local" step="1">`
+- `YearMonth` as `<input type="month">`
+
+Because `<input type="datetime-local">` has no time zone picker, `Instant` and newly created
+`OffsetDateTime`/`ZonedDateTime` values are edited in the server's default time zone (the JVM default),
+while existing `OffsetDateTime` and `ZonedDateTime` values keep their stored offset or zone when edited.
+The active zone or offset is shown as a hint under the input, and untouched submissions preserve sub-second
+precision.
+
 #### Raw ID Fields
 We have the option to display the `author` field as a raw ID input instead of a select dropdown with all existing Demo Users.
 To achieve this, simply add `rawId = true` to the `@AdminField` annotation for the `author` field, without the need to change the `template` attribute.

@@ -25,6 +25,13 @@
             padding-top: 0;
         }
 
+        /* MDB positions .invalid-feedback absolutely; after a widget's trailing .form-text hint
+           (temporal zone, select truncation note) it has to flow */
+        .form-text + .invalid-feedback {
+            position: static;
+            margin-top: 0.25rem;
+        }
+
         .admin-autocomplete {
             position: relative;
         }

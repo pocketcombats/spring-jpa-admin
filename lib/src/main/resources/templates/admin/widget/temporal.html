@@ -1,0 +1,21 @@
+<!--/*@thymesVar id="field" type="com.pocketcombats.admin.data.form.AdminFormField"*/-->
+<!--/*@thymesVar id="hasErrors" type="boolean"*/-->
+<!--/* "_zone" is set only for instant, offset, and zoned temporal types. */-->
+<th:block th:with="fieldId=${'model-field-' + field.name},
+                   zone=${field.templateData['_zone']},
+                   describedBy=${(hasErrors ? fieldId + '-errors ' : '') + (zone != null ? fieldId + '-zone' : '')}">
+    <input th:type="${field.templateData['_inputType']}"
+           th:id="${fieldId}"
+           th:name="${fieldId}"
+           th:value="${field.value}"
+           th:step="${field.templateData['_step']}"
+           class="form-control w-auto"
+           th:classappend="${hasErrors ? 'is-invalid' : ''}"
+           th:aria-invalid="${hasErrors ? 'true' : null}"
+           th:aria-describedby="${#strings.isEmpty(describedBy) ? null : #strings.trim(describedBy)}"
+           th:disabled="${field.readonly}"/>
+    <div th:if="${zone != null}"
+         class="form-text"
+         th:id="${fieldId + '-zone'}"
+         th:text="${#messages.msgOrNull('spring-jpa-admin.widget.temporal.zone', zone) ?: ('Time zone: ' + zone)}">Time zone: UTC</div>
+</th:block>
