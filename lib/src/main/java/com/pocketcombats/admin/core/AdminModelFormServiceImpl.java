@@ -54,6 +54,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     private final EntityManager em;
     private final SmartValidator validator;
     private final AdminPermissionService permissionService;
+    private final FieldEditability editability;
     private final ConversionService conversionService;
     private final MessageSource messageSource;
 
@@ -73,6 +74,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
         this.em = em;
         this.validator = validator;
         this.permissionService = permissionService;
+        this.editability = new FieldEditability(permissionService);
         this.conversionService = conversionService;
         this.messageSource = messageSource;
     }
@@ -152,7 +154,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
                                         field.name(),
                                         field.label(),
                                         field.description(),
-                                        !isEditable(model, field, action),
+                                        !editability.isEditable(model, field, action),
                                         field.template(),
                                         field.valueAccessor().readValue(entity),
                                         field.valueAccessor().getModelAttributes(entity)
@@ -160,24 +162,6 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
                                 .toList()
                 ))
                 .toList();
-    }
-
-    /**
-     * Determines if a field is editable based on the model, field, action, and user permissions.
-     * <p>
-     * For UPDATE actions, a field is editable if:
-     * 1. The model is updatable
-     * 2. The field is updatable
-     * 3. The user has the "edit" permission for the model
-     * <p>
-     * For CREATE actions, a field is editable if it is "insertable".
-     * User permission for entity creation should be checked before that.
-     */
-    private boolean isEditable(AdminRegisteredModel model, AdminModelField field, FormAction action) {
-        return switch (action) {
-            case UPDATE -> model.updatable() && field.updatable() && permissionService.canEdit(model);
-            case CREATE -> field.insertable();
-        };
     }
 
     @Override
@@ -232,7 +216,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     ) {
         List<AdminModelField> writeableFields = model.fieldsets().stream()
                 .flatMap(fieldset -> fieldset.fields().stream())
-                .filter(field -> isEditable(model, field, action))
+                .filter(field -> editability.isEditable(model, field, action))
                 .toList();
 
         BindingResult bindingResult = new BeanPropertyBindingResult(entity, model.modelName());
@@ -364,7 +348,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
                 .orElseThrow(() -> new UnknownModelException(
                         "Model " + modelName + " has no field " + fieldName
                 ));
-        if (!isEditable(model, field, FormAction.UPDATE)) {
+        if (!editability.isEditable(model, field, FormAction.UPDATE)) {
             LOG.error("Model {} field {} is not editable", modelName, fieldName);
             throw new UnknownModelException();
         }

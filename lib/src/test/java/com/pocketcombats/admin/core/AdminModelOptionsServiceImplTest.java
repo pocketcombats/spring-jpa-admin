@@ -24,8 +24,12 @@ class AdminModelOptionsServiceImplTest {
     private final StubPermissionService permissions = new StubPermissionService();
 
     private AdminModelOptionsServiceImpl service() {
+        return service(true);
+    }
+
+    private AdminModelOptionsServiceImpl service(boolean categoryUpdatable) {
         AdminModelField toOneField = new AdminModelField(
-                "category", "Category", null, "admin/widget/toone", true, true, accessor);
+                "category", "Category", null, "admin/widget/toone", true, categoryUpdatable, accessor);
         AdminModelField plainField = new AdminModelField(
                 "title", "Title", null, "admin/widget/text", true, true, mock(AdminFormFieldValueAccessor.class));
 
@@ -33,20 +37,23 @@ class AdminModelOptionsServiceImplTest {
         return new AdminModelOptionsServiceImpl(TestModels.registry(source), permissions, PAGE_SIZE);
     }
 
+    // Edit-only user and field that isn't updatable
     @Test
-    void optionsDeniesAccessWhenSourceModelIsNotViewable() {
-        permissions.deny("post");
+    void optionsAreDeniedWhenTheFieldIsEditableInNeitherForm() {
+        permissions.denyCreate("post");
+        when(accessor.autocompleteSupported()).thenReturn(true);
+        AdminModelOptionsServiceImpl service = service(false);
 
-        assertThrows(AccessDeniedException.class, () -> service().options("post", "category", null, 1));
-        verifyNoInteractions(accessor);
+        assertThrows(AccessDeniedException.class, () -> service.options("post", "category", null, 1));
+        assertThrows(AccessDeniedException.class, () -> service.resolve("post", "category", "id5"));
     }
 
     @Test
-    void resolveDeniesAccessWhenSourceModelIsNotViewable() {
-        permissions.deny("post");
+    void usersWithoutFormAccessCannotProbeFieldNames() {
+        permissions.denyCreate("post");
+        permissions.denyEdit("post");
 
-        assertThrows(AccessDeniedException.class, () -> service().resolve("post", "category", "id5"));
-        verifyNoInteractions(accessor);
+        assertThrows(AccessDeniedException.class, () -> service().options("post", "nope", null, 1));
     }
 
     @Test

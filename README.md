@@ -480,7 +480,8 @@ The demo overrides the threshold on `Post.editor`, forcing autocomplete even tho
 )
 ```
 
-Options are served by `GET /admin/{model}/field/{field}/options`, secured like every other admin endpoint.
+Options are served by `GET /admin/{model}/field/{field}/options`, only to users who can edit the field in the create
+or the edit form.
 Autocomplete requires the target to be a registered admin model with `searchFields` (typed queries match those
 fields when the user can view the model, otherwise only an exact id). Targets without `searchFields`, fields
 rendered by a custom `template`, and composite identifiers can't autocomplete — they treat the threshold as a

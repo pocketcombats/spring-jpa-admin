@@ -16,6 +16,7 @@ public class AdminModelOptionsServiceImpl implements AdminModelOptionsService {
 
     private final AdminModelRegistry registry;
     private final AdminPermissionService permissionService;
+    private final FieldEditability editability;
     private final int pageSize;
 
     public AdminModelOptionsServiceImpl(
@@ -25,6 +26,7 @@ public class AdminModelOptionsServiceImpl implements AdminModelOptionsService {
     ) {
         this.registry = registry;
         this.permissionService = permissionService;
+        this.editability = new FieldEditability(permissionService);
         this.pageSize = pageSize;
     }
 
@@ -52,8 +54,9 @@ public class AdminModelOptionsServiceImpl implements AdminModelOptionsService {
 
     private AutocompleteOptionsAccessor resolveField(String modelName, String fieldName) throws UnknownModelException {
         AdminRegisteredModel model = registry.resolve(modelName);
-        if (!permissionService.canView(model)) {
-            throw new AccessDeniedException("You don't have permission to view " + modelName);
+        // Options serve the create and edit forms only: without access to either there's nothing to return
+        if (!permissionService.canCreate(model) && !permissionService.canEdit(model)) {
+            throw new AccessDeniedException("You don't have permission to edit " + modelName);
         }
         AdminModelField field = model.findFormField(fieldName)
                 .orElseThrow(() -> new UnknownModelException(
@@ -62,6 +65,10 @@ public class AdminModelOptionsServiceImpl implements AdminModelOptionsService {
         if (!(accessor instanceof AutocompleteOptionsAccessor optionsAccessor)
                 || !optionsAccessor.autocompleteSupported()) {
             throw fieldDoesNotServeOptions(modelName, fieldName);
+        }
+        if (!editability.isEditable(model, field, FormAction.CREATE)
+                && !editability.isEditable(model, field, FormAction.UPDATE)) {
+            throw new AccessDeniedException("You don't have permission to edit field " + fieldName + " of " + modelName);
         }
         return optionsAccessor;
     }
