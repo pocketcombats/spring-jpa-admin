@@ -2,6 +2,7 @@ package com.pocketcombats.admin.test;
 
 import com.pocketcombats.admin.core.property.FieldPropertyReader;
 import com.pocketcombats.admin.core.property.FieldPropertyWriter;
+import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Field;
 
@@ -14,13 +15,12 @@ public final class TestFields {
     }
 
     public static Field field(Class<?> owner, String name) {
-        try {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            return field;
-        } catch (NoSuchFieldException e) {
-            throw new AssertionError(e);
+        Field field = ReflectionUtils.findField(owner, name);
+        if (field == null) {
+            throw new AssertionError("No field " + name + " in " + owner.getName());
         }
+        ReflectionUtils.makeAccessible(field);
+        return field;
     }
 
     public static FieldPropertyReader reader(Class<?> owner, String name) {

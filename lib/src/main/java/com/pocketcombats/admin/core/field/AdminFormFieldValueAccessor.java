@@ -19,8 +19,15 @@ public interface AdminFormFieldValueAccessor {
     Class<?> getWriterJavaType();
 
     /**
-     * Whether submitted values can be bound into the field. {@code false} for a computed field with no
-     * matching setter: an entity getter that isn't a JPA attribute, or a reader method on the admin model.
+     * Whether submitted values can be bound into the field.
+     * <p>
+     * Returns {@code false} for: <ul>
+     * <li>a field configured neither insertable nor updatable;</li>
+     * <li>a computed field without a matching setter: an entity getter that isn't a JPA attribute,
+     * or a reader method on the admin model;</li>
+     * <li>the inverse ({@code mappedBy}) side of a to-many relation: it is bound in place, so changes
+     * never reach the owning side.</li>
+     * </ul>
      */
     boolean isWritable();
 

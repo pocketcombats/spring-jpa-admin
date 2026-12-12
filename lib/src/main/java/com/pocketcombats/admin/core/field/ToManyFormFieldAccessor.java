@@ -4,6 +4,7 @@ import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.property.AdminModelPropertyReader;
 import com.pocketcombats.admin.core.property.AdminModelPropertyWriter;
 import com.pocketcombats.admin.util.ConversionUtils;
+import com.pocketcombats.admin.util.EntityUtils;
 import com.pocketcombats.admin.widget.Option;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.IdClass;
@@ -15,6 +16,8 @@ import jakarta.persistence.metamodel.IdentifiableType;
 import jakarta.persistence.metamodel.PluralAttribute;
 import jakarta.persistence.metamodel.SingularAttribute;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.CollectionFactory;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.validation.BindingResult;
@@ -29,6 +32,8 @@ import java.util.Set;
 
 public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         implements AdminFormFieldPluralValueAccessor {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ToManyFormFieldAccessor.class);
 
     private final EntityManager em;
     private final ConversionService conversionService;
@@ -48,7 +53,14 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
             @Nullable AdminModelPropertyWriter writer,
             EntityOptionMapper optionMapper
     ) {
-        super(attribute.getName(), reader, writer);
+        super(attribute.getName(), reader, resolveEffectiveWriter(em, attribute, writer));
+        if (writer != null && !isWritable()) {
+            LOG.info(
+                    "To-many field '{}.{}' is read-only: it is the inverse (mappedBy) side, and changes bound "
+                            + "to it in place never reach the owning side",
+                    attribute.getDeclaringType().getJavaType().getSimpleName(), getName()
+            );
+        }
 
         this.em = em;
         this.conversionService = conversionService;
@@ -58,6 +70,22 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         this.attributeElementJavaType = elementType.getJavaType();
         this.attributeElementIdType = elementType.getIdType().getJavaType();
         this.attributeElementIdName = resolveBatchableIdName(elementType, attributeElementIdType);
+    }
+
+    private static @Nullable AdminModelPropertyWriter resolveEffectiveWriter(
+            EntityManager em,
+            PluralAttribute<?, ?, ?> attribute,
+            @Nullable AdminModelPropertyWriter writer
+    ) {
+        if (writer == null) {
+            return null;
+        }
+        if (EntityUtils.isInverseSide(em.getEntityManagerFactory(), attribute)) {
+            // JPA writes the relationship from the owning side only, and collection is mutated in place, which neither
+            // a syncing setter nor Hibernate's association management observes: no writer on the inverse side.
+            return null;
+        }
+        return writer;
     }
 
     /**
@@ -92,6 +120,8 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
     @Override
     @SuppressWarnings("unchecked")
     public void setValues(Object instance, @Nullable List<String> values, BindingResult bindingResult) {
+        AdminModelPropertyWriter writer = getWriter();
+
         // Resolve every id to an existing entity before touching the collection: a malformed or
         // stale id (e.g., an option deleted since the form rendered) must produce a field error and
         // leave the current relation state untouched, rather than fail later at flush.
@@ -114,7 +144,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         Collection<Object> attributeRef = (Collection<Object>) getReader().getValue(instance);
         if (attributeRef == null) {
             attributeRef = CollectionFactory.createCollection(getReader().getJavaType(), references.size());
-            getWriter().setValue(instance, attributeRef);
+            writer.setValue(instance, attributeRef);
         } else {
             attributeRef.clear();
         }

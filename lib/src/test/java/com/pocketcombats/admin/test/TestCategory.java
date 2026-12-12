@@ -2,6 +2,7 @@ package com.pocketcombats.admin.test;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 
 import java.util.List;
@@ -16,6 +17,9 @@ public class TestCategory {
 
     @OneToMany(mappedBy = "category")
     private List<TestPost> posts;
+
+    @ManyToMany
+    private List<TestPost> featuredPosts;
 
     protected TestCategory() {
     }
@@ -35,6 +39,18 @@ public class TestCategory {
 
     public List<TestPost> getPosts() {
         return posts;
+    }
+
+    public void setPosts(List<TestPost> posts) {
+        this.posts = posts;
+    }
+
+    public List<TestPost> getFeaturedPosts() {
+        return featuredPosts;
+    }
+
+    public void setFeaturedPosts(List<TestPost> featuredPosts) {
+        this.featuredPosts = featuredPosts;
     }
 
     @Override
