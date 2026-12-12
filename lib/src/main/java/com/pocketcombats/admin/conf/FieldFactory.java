@@ -185,7 +185,9 @@ public class FieldFactory {
             description = null;
         }
 
-        AdminFormFieldValueAccessor formFieldAccessor = resolveFormFieldAccessor(fieldConfig, name);
+        // A field that's neither insertable nor updatable gets no writer
+        AdminFormFieldValueAccessor formFieldAccessor
+                = resolveFormFieldAccessor(fieldConfig, name, insertable || updatable);
         if (!formFieldAccessor.isWritable()) {
             insertable = false;
             updatable = false;
@@ -510,7 +512,11 @@ public class FieldFactory {
         return null;
     }
 
-    private AdminFormFieldValueAccessor resolveFormFieldAccessor(@Nullable AdminField fieldConfig, String name) {
+    private AdminFormFieldValueAccessor resolveFormFieldAccessor(
+            @Nullable AdminField fieldConfig,
+            String name,
+            boolean writable
+    ) {
         // Contrary to list field readers, form field readers and writers are intended to try entity attributes first
         // We could opt to work with Attribute#javaMember directly, but this would break e.g. hibernate enhancer
         Attribute<?, ?> attribute = null;
@@ -531,7 +537,7 @@ public class FieldFactory {
             // TODO: validate reader and attribute types matching?
         }
 
-        AdminModelPropertyWriter writer = resolveFormFieldWriter(name);
+        AdminModelPropertyWriter writer = writable ? resolveFormFieldWriter(name) : null;
 
         return constructFormFieldValueAccessor(name, fieldConfig, attribute, reader, writer);
     }
