@@ -186,6 +186,10 @@ public class FieldFactory {
         }
 
         AdminFormFieldValueAccessor formFieldAccessor = resolveFormFieldAccessor(fieldConfig, name);
+        if (!formFieldAccessor.isWritable()) {
+            insertable = false;
+            updatable = false;
+        }
 
         if (!StringUtils.hasText(template)) {
             template = formFieldAccessor.getDefaultTemplate();
