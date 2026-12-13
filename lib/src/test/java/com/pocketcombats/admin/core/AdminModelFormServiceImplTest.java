@@ -1,10 +1,9 @@
 package com.pocketcombats.admin.core;
 
-import com.pocketcombats.admin.core.field.AdminFormFieldPluralValueAccessor;
-import com.pocketcombats.admin.core.field.AdminFormFieldSingularValueAccessor;
 import com.pocketcombats.admin.core.field.AdminFormFieldValueAccessor;
 import com.pocketcombats.admin.core.field.DelegatingAdminFormFieldValueAccessorImpl;
 import com.pocketcombats.admin.core.field.ToManyFormFieldAccessor;
+import com.pocketcombats.admin.core.field.ToOneFormFieldAccessor;
 import com.pocketcombats.admin.core.formatter.ToStringValueFormatter;
 import com.pocketcombats.admin.core.links.AdminRelationLinkService;
 import com.pocketcombats.admin.core.permission.AdminPermissionService;
@@ -20,6 +19,7 @@ import com.pocketcombats.admin.test.TestCategory;
 import com.pocketcombats.admin.test.TestFields;
 import com.pocketcombats.admin.test.TestModels;
 import com.pocketcombats.admin.test.TestPost;
+import com.pocketcombats.admin.widget.Option;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
@@ -30,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.convert.ConversionService;
@@ -40,28 +42,31 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.Errors;
 import org.springframework.validation.ObjectError;
 import org.springframework.validation.SmartValidator;
+import org.springframework.validation.ValidationUtils;
 
-import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static com.pocketcombats.admin.test.TestForms.formData;
 import static com.pocketcombats.admin.test.TestMessages.INVALID_VALUE_CODE;
 import static com.pocketcombats.admin.test.TestMessages.UNIQUENESS_VIOLATION_FIELDS_CODE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /**
  * Exercises the form service against a real H2-backed {@link EntityManager}: form values are bound
- * through hand-rolled reflective accessors and outcomes are asserted as entity/database state.
+ * through the real field accessors and outcomes are asserted as entity/database state.
  */
 class AdminModelFormServiceImplTest {
 
     @RegisterExtension
     static JpaTestHarness jpa = JpaTestHarness.withDefaultEntities();
+
+    private static final String UNCONVERTIBLE_INSTANT = "2023-06-38T33:00";
 
     private EntityManager em;
 
@@ -73,10 +78,10 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void updateWithValidationErrorKeepsEditIdentity() throws Exception {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("category", "1", formData("model-field-name", ReflectiveFieldAccessor.REJECTED_VALUE)));
+                service.update("category", "1", formData("model-field-name", "")));
 
         assertTrue(result.bindingResult().hasErrors());
         // A null id would make the re-rendered form post to the create endpoint,
@@ -87,7 +92,7 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void updateAppliesChangesAndKeepsEditIdentity() throws Exception {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
                 service.update("category", "1", formData("model-field-name", "Renamed")));
@@ -100,12 +105,12 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void createWithValidationErrorKeepsCreateIdentity() throws Exception {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
                 service.create("category", formData(
                         "model-field-id", "7",
-                        "model-field-name", ReflectiveFieldAccessor.REJECTED_VALUE
+                        "model-field-name", ""
                 )));
 
         assertTrue(result.bindingResult().hasErrors());
@@ -115,7 +120,7 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void createdEntityExposesItsNewId() throws Exception {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
                 service.create("category", formData(
@@ -131,7 +136,7 @@ class AdminModelFormServiceImplTest {
     @ParameterizedTest
     @ValueSource(strings = {"999", "not-a-number"})
     void staleOrMalformedIdIsReportedAsNotFound(String stringId) {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         UnknownModelException e = assertThrows(
                 UnknownModelException.class,
@@ -142,7 +147,7 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void detailsResolvesExistingEntity() throws Exception {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         EntityDetails details = service.details("category", "2");
 
@@ -151,16 +156,15 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void errorReRenderReadsFieldsFromTheStillManagedEntity() throws Exception {
-        JpaTestUtils.inTransaction(jpa.emf(), seeder ->
-                seeder.persist(new TestPost(1L, seeder.find(TestCategory.class, 1L))));
+        JpaTestUtils.seedPost(jpa.emf(), 1L);
         ManagedStateRecordingAccessor readOnlyAccessor = new ManagedStateRecordingAccessor("category");
         TestableFormService service = service(postModel(
-                new AdminModelField("category", "Category", null, "admin/widget/text", true, false, readOnlyAccessor),
-                new AdminModelField("editable", "Editable", null, "admin/widget/text", true, true, new AlwaysRejectingAccessor("editable"))
+                textField("category", false, readOnlyAccessor),
+                postTimeField()
         ));
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("post", "1", formData("model-field-editable", "anything")));
+                service.update("post", "1", formData("model-field-postTime", UNCONVERTIBLE_INSTANT)));
 
         assertTrue(result.bindingResult().hasErrors());
         assertEquals("1", result.entityDetails().id());
@@ -169,80 +173,48 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void updateWithValidationErrorRendersLazyReadOnlyToManyField() throws Exception {
-        JpaTestUtils.inTransaction(jpa.emf(), seeder ->
-                seeder.persist(new TestPost(1L, seeder.find(TestCategory.class, 1L))));
-        TestableFormService service = service(postsModel(new ToManyFormFieldAccessor(
-                em,
-                DefaultConversionService.getSharedInstance(),
-                (PluralAttribute<?, ?, ?>) em.getMetamodel().entity(TestCategory.class).getAttribute("posts"),
-                TestFields.reader(TestCategory.class, "posts"),
-                TestFields.writer(TestCategory.class, "posts"),
-                new EntityOptionMapper(
-                        em, DefaultConversionService.getSharedInstance(), new ToStringValueFormatter())
-        )));
+        JpaTestUtils.seedPost(jpa.emf(), 1L);
+        TestableFormService service = service(categoryWithPostsModel());
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("category", "1", formData("model-field-name", ReflectiveFieldAccessor.REJECTED_VALUE)));
+                service.update("category", "1", formData("model-field-name", "")));
 
         assertTrue(result.bindingResult().hasErrors());
         assertTrue(service.rollbackRequested);
-        AdminFormField postsField = result.entityDetails().fieldGroups().get(0).fields().stream()
-                .filter(field -> field.name().equals("posts"))
-                .findFirst()
-                .orElseThrow();
-        assertEquals(List.of("1"), postsField.value(), "the lazy collection must render its actual content");
-    }
-
-    @Test
-    void readOnlyToManyFieldIsReadExactlyOnceForTheFinalRender() throws Exception {
-        JpaTestUtils.inTransaction(jpa.emf(), seeder ->
-                seeder.persist(new TestPost(1L, seeder.find(TestCategory.class, 1L))));
-        PluralReadCountingAccessor postsAccessor = new PluralReadCountingAccessor("posts");
-        TestableFormService service = service(postsModel(postsAccessor));
-
-        AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("category", "1", formData("model-field-name", "Renamed")));
-
-        assertFalse(result.bindingResult().hasErrors());
-        assertEquals(1, postsAccessor.readCount);
+        assertEquals(
+                List.of("1"),
+                formField(result.entityDetails(), "posts").value(),
+                "the lazy collection must render its actual content"
+        );
     }
 
     @Test
     void partiallyBoundStateRequestsRollbackAndReRendersAppliedValues() throws Exception {
-        TestableFormService service = service(TestModels.model("category", TestCategory.class)
-                .label("Category")
-                .entityType(jpa.emf().getMetamodel().entity(TestCategory.class))
-                .fields(
-                        new AdminModelField("name", "Name", null, "admin/widget/text", true, true,
-                                new ReflectiveFieldAccessor(TestCategory.class, "name", value -> value)),
-                        new AdminModelField("blocked", "Blocked", null, "admin/widget/text", true, true,
-                                new AlwaysRejectingAccessor("blocked"))
-                )
-                .build());
+        JpaTestUtils.seedPost(jpa.emf(), 1L);
+        TestableFormService service = service(postModel(textField(TestPost.class, "title", true), postTimeField()));
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("category", "1", formData(
-                        "model-field-name", "Renamed",
-                        "model-field-blocked", "anything"
+                service.update("post", "1", formData(
+                        "model-field-title", "Renamed",
+                        "model-field-postTime", UNCONVERTIBLE_INSTANT
                 )));
 
         assertTrue(result.bindingResult().hasErrors());
-        AdminFormField nameField = result.entityDetails().fieldGroups().get(0).fields().stream()
-                .filter(field -> field.name().equals("name"))
-                .findFirst()
-                .orElseThrow();
-        assertEquals("Renamed", nameField.value(), "the earlier field is applied before the later one is rejected");
+        assertEquals(
+                "Renamed",
+                formField(result.entityDetails(), "title").value(),
+                "the earlier field is applied before the later one is rejected"
+        );
         assertTrue(service.rollbackRequested);
     }
 
     @Test
     void updateWithUnconvertibleValueYieldsFieldError() throws Exception {
-        Instant originalPostTime = Instant.parse("2023-01-01T10:00:00Z");
-        seedPostWithPostTime(originalPostTime);
+        seedPostWithPostTime(Instant.parse("2023-01-01T10:00:00Z"));
         TestableFormService service = service(postModel(postTimeField()));
 
         AdminModelEditingResult result = inServiceTransaction(service, () ->
-                service.update("post", "1", formData("model-field-postTime", "2023-06-18T11:00")));
+                service.update("post", "1", formData("model-field-postTime", UNCONVERTIBLE_INSTANT)));
 
         assertTrue(result.bindingResult().hasFieldErrors("postTime"));
         assertEquals(
@@ -268,7 +240,7 @@ class AdminModelFormServiceImplTest {
 
     @Test
     void unknownFieldNameIsReportedAsNotFound() {
-        TestableFormService service = service(categoryModel(List.of()));
+        TestableFormService service = service(categoryModel());
 
         UnknownModelException e = assertThrows(
                 UnknownModelException.class,
@@ -351,22 +323,56 @@ class AdminModelFormServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> service(categoryModel(List.of()), permissions).details("category", "1")
+                () -> service(categoryModel(), permissions).details("category", "1")
         );
     }
 
-    @Test
-    void fieldsRenderReadOnlyWithoutEditPermission() throws Exception {
+    // Every source of a read-only edit form
+    static Stream<Arguments> readOnlyEditSources() {
+        return Stream.of(
+                arguments("no edit permission", /* canEdit */ false, /* fieldUpdatable */ true, /* modelUpdatable */ true),
+                arguments("field not updatable", true, false, true),
+                arguments("model not updatable", true, true, false)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("readOnlyEditSources")
+    void readOnlyRelationRendersOnlyItsCurrentValue(
+            String source,
+            boolean canEdit,
+            boolean fieldUpdatable,
+            boolean modelUpdatable
+    ) throws Exception {
+        JpaTestUtils.seedPost(jpa.emf(), 2L);
         StubPermissionService permissions = new StubPermissionService();
-        permissions.denyEdit("category");
+        if (!canEdit) {
+            permissions.denyEdit("post");
+        }
+        AdminRegisteredModel model = TestModels.model("post", TestPost.class)
+                .entityType(jpa.emf().getMetamodel().entity(TestPost.class))
+                .updatable(modelUpdatable)
+                .fields(categoryField(fieldUpdatable))
+                .build();
 
-        EntityDetails details = service(categoryModel(List.of()), permissions).details("category", "1");
+        AdminFormField category = formField(service(model, permissions).details("post", "1"), "category");
 
-        AdminFormField nameField = details.fieldGroups().get(0).fields().stream()
-                .filter(field -> field.name().equals("name"))
-                .findFirst()
-                .orElseThrow();
-        assertTrue(nameField.readonly(), "a viewer without edit permission gets read-only fields");
+        assertTrue(category.readonly());
+        assertEquals(Map.of("_options", List.of(categoryOption(2))), category.templateData());
+    }
+
+    @Test
+    void fieldReadOnlyOnlyWhenEditingKeepsItsChoicesOnTheCreateForm() throws Exception {
+        TestableFormService service = service(postModel(categoryField(false)));
+
+        AdminFormField category = formField(service.create("post"), "category");
+
+        assertFalse(category.readonly());
+        assertEquals(
+                List.of(Option.EMPTY, categoryOption(1), categoryOption(2)),
+                category.templateData().get("_options"),
+                "the empty choice and both categories"
+        );
     }
 
     @Test
@@ -376,7 +382,7 @@ class AdminModelFormServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> service(categoryModel(List.of()), permissions)
+                () -> service(categoryModel(), permissions)
                         .update("category", "1", formData("model-field-name", "Renamed"))
         );
     }
@@ -388,7 +394,7 @@ class AdminModelFormServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> service(categoryModel(List.of()), permissions)
+                () -> service(categoryModel(), permissions)
                         .updateField("category", "1", "name", "Renamed")
         );
     }
@@ -400,7 +406,7 @@ class AdminModelFormServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> service(categoryModel(List.of()), permissions)
+                () -> service(categoryModel(), permissions)
                         .create("category", formData("model-field-id", "7", "model-field-name", "Fresh"))
         );
     }
@@ -412,7 +418,7 @@ class AdminModelFormServiceImplTest {
 
         assertThrows(
                 AccessDeniedException.class,
-                () -> service(categoryModel(List.of()), permissions).create("category")
+                () -> service(categoryModel(), permissions).create("category")
         );
     }
 
@@ -434,11 +440,15 @@ class AdminModelFormServiceImplTest {
                         conversionService
                 ),
                 em,
-                new NoOpValidator(),
+                new NotBlankNameValidator(),
                 permissions,
                 conversionService,
                 new StaticMessageSource()
         );
+    }
+
+    private AdminRegisteredModel categoryModel() {
+        return categoryModel(List.of());
     }
 
     private AdminRegisteredModel categoryModel(List<AdminUniqueConstraint> uniqueConstraints) {
@@ -446,12 +456,32 @@ class AdminModelFormServiceImplTest {
                 .label("Category")
                 .entityType(jpa.emf().getMetamodel().entity(TestCategory.class))
                 .fields(
-                        new AdminModelField("id", "Id", null, "admin/widget/text", true, false,
-                                new ReflectiveFieldAccessor(TestCategory.class, "id", Long::valueOf)),
-                        new AdminModelField("name", "Name", null, "admin/widget/text", true, true,
-                                new ReflectiveFieldAccessor(TestCategory.class, "name", value -> value))
+                        textField(TestCategory.class, "id", false),
+                        textField(TestCategory.class, "name", true)
                 )
                 .uniqueConstraints(uniqueConstraints)
+                .build();
+    }
+
+    // Category with its inverse-mapped, hence read-only, lazy posts collection
+    private AdminRegisteredModel categoryWithPostsModel() {
+        ConversionService conversionService = DefaultConversionService.getSharedInstance();
+        ToManyFormFieldAccessor postsAccessor = new ToManyFormFieldAccessor(
+                em,
+                conversionService,
+                (PluralAttribute<?, ?, ?>) em.getMetamodel().entity(TestCategory.class).getAttribute("posts"),
+                TestFields.reader(TestCategory.class, "posts"),
+                TestFields.writer(TestCategory.class, "posts"),
+                new EntityOptionMapper(em, conversionService, new ToStringValueFormatter())
+        );
+        return TestModels.model("category", TestCategory.class)
+                .label("Category")
+                .entityType(jpa.emf().getMetamodel().entity(TestCategory.class))
+                .fields(
+                        textField(TestCategory.class, "name", true),
+                        new AdminModelField("posts", "posts", null, "admin/widget/multiselect", true, false,
+                                postsAccessor)
+                )
                 .build();
     }
 
@@ -463,17 +493,54 @@ class AdminModelFormServiceImplTest {
                 .build();
     }
 
-    private AdminRegisteredModel postsModel(AdminFormFieldPluralValueAccessor postsAccessor) {
-        return TestModels.model("category", TestCategory.class)
-                .label("Category")
-                .entityType(jpa.emf().getMetamodel().entity(TestCategory.class))
-                .fields(
-                        new AdminModelField("name", "Name", null, "admin/widget/text", true, true,
-                                new ReflectiveFieldAccessor(TestCategory.class, "name", value -> value)),
-                        new AdminModelField("posts", "Posts", null, "admin/widget/multiselect", true, false,
-                                postsAccessor)
-                )
-                .build();
+    private static AdminModelField textField(Class<?> owner, String name, boolean updatable) {
+        return textField(name, updatable, new DelegatingAdminFormFieldValueAccessorImpl(
+                name,
+                new DefaultFormattingConversionService(),
+                TestFields.reader(owner, name),
+                TestFields.writer(owner, name)
+        ));
+    }
+
+    private static AdminModelField textField(String name, boolean updatable, AdminFormFieldValueAccessor accessor) {
+        return new AdminModelField(name, name, null, "admin/widget/text", true, updatable, accessor);
+    }
+
+    private static AdminModelField postTimeField() {
+        return textField(TestPost.class, "postTime", true);
+    }
+
+    private AdminModelField categoryField(boolean updatable) {
+        return new AdminModelField("category", "category", null, "admin/widget/toone", true, updatable,
+                categoryAccessor());
+    }
+
+    // Uncapped preload: an edited render lists every category
+    private ToOneFormFieldAccessor categoryAccessor() {
+        return new ToOneFormFieldAccessor(
+                em,
+                DefaultConversionService.getSharedInstance(),
+                em.getMetamodel().entity(TestPost.class).getSingularAttribute("category"),
+                true,
+                false,
+                Integer.MAX_VALUE,
+                Integer.MAX_VALUE,
+                TestFields.reader(TestPost.class, "category"),
+                TestFields.writer(TestPost.class, "category"),
+                new EntityOptionMapper(em, DefaultConversionService.getSharedInstance(), new ToStringValueFormatter()),
+                null
+        );
+    }
+
+    private static Option categoryOption(long id) {
+        return new Option("id" + id, "Category " + id);
+    }
+
+    private static AdminFormField formField(EntityDetails details, String name) {
+        return details.fieldGroups().get(0).fields().stream()
+                .filter(field -> field.name().equals(name))
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -519,18 +586,6 @@ class AdminModelFormServiceImplTest {
         }
     }
 
-    // The real accessor + a real conversion service with java.time support: the exact production
-    // wiring behind text/datetime widgets.
-    private AdminModelField postTimeField() {
-        return new AdminModelField("postTime", "Post time", null, "admin/widget/text", true, true,
-                new DelegatingAdminFormFieldValueAccessorImpl(
-                        "postTime",
-                        new DefaultFormattingConversionService(),
-                        TestFields.reader(TestPost.class, "postTime"),
-                        TestFields.writer(TestPost.class, "postTime")
-                ));
-    }
-
     // Captures the rollback decision instead of requiring Spring transaction infrastructure.
     private static final class TestableFormService extends AdminModelFormServiceImpl {
 
@@ -553,74 +608,6 @@ class AdminModelFormServiceImplTest {
         @Override
         protected void setRollbackOnly() {
             rollbackRequested = true;
-        }
-    }
-
-    // Real field access on real entities; rejects the marker value to drive the error path.
-    private static class ReflectiveFieldAccessor implements AdminFormFieldSingularValueAccessor {
-
-        static final String REJECTED_VALUE = "!reject";
-
-        private final String name;
-        private final Field field;
-        private final Function<String, Object> parser;
-
-        ReflectiveFieldAccessor(Class<?> owner, String name, Function<String, Object> parser) {
-            this.name = name;
-            this.parser = parser;
-            this.field = TestFields.field(owner, name);
-        }
-
-        @Override
-        public String getName() {
-            return name;
-        }
-
-        @Override
-        public String getDefaultTemplate() {
-            return "admin/widget/text";
-        }
-
-        @Override
-        public Class<?> getReaderJavaType() {
-            return String.class;
-        }
-
-        @Override
-        public Class<?> getWriterJavaType() {
-            return String.class;
-        }
-
-        @Override
-        public boolean isWritable() {
-            return true;
-        }
-
-        @Override
-        public @Nullable Object readValue(Object instance) {
-            try {
-                return field.get(instance);
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-
-        @Override
-        public Map<String, Object> getModelAttributes(Object instance) {
-            return Map.of();
-        }
-
-        @Override
-        public void setValue(Object instance, @Nullable String value, BindingResult bindingResult) {
-            if (REJECTED_VALUE.equals(value)) {
-                bindingResult.reject("test.rejected");
-                return;
-            }
-            try {
-                field.set(instance, value == null ? null : parser.apply(value));
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException(e);
-            }
         }
     }
 
@@ -669,109 +656,8 @@ class AdminModelFormServiceImplTest {
         }
 
         @Override
-        public Map<String, Object> getModelAttributes(Object instance) {
+        public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
             return Map.of();
-        }
-    }
-
-    private static final class PluralReadCountingAccessor implements AdminFormFieldPluralValueAccessor {
-
-        private final String name;
-
-        int readCount;
-
-        PluralReadCountingAccessor(String name) {
-            this.name = name;
-        }
-
-        @Override
-        public String getName() {
-            return name;
-        }
-
-        @Override
-        public String getDefaultTemplate() {
-            return "admin/widget/multiselect";
-        }
-
-        @Override
-        public Class<?> getReaderJavaType() {
-            return List.class;
-        }
-
-        @Override
-        public Class<?> getWriterJavaType() {
-            return Void.TYPE;
-        }
-
-        @Override
-        public boolean isWritable() {
-            return false;
-        }
-
-        @Override
-        public @Nullable Object readValue(Object instance) {
-            readCount++;
-            return List.of();
-        }
-
-        @Override
-        public Map<String, Object> getModelAttributes(Object instance) {
-            return Map.of();
-        }
-
-        @Override
-        public void setValues(Object instance, @Nullable List<String> values, BindingResult bindingResult) {
-            throw new UnsupportedOperationException("read-only field must not be bound");
-        }
-    }
-
-    private static final class AlwaysRejectingAccessor implements AdminFormFieldSingularValueAccessor {
-
-        private final String name;
-
-        AlwaysRejectingAccessor(String name) {
-            this.name = name;
-        }
-
-        @Override
-        public String getName() {
-            return name;
-        }
-
-        @Override
-        public String getDefaultTemplate() {
-            return "admin/widget/text";
-        }
-
-        @Override
-        public Class<?> getReaderJavaType() {
-            return String.class;
-        }
-
-        @Override
-        public Class<?> getWriterJavaType() {
-            return String.class;
-        }
-
-        @Override
-        public boolean isWritable() {
-            return true;
-        }
-
-        @Override
-        public @Nullable Object readValue(Object instance) {
-            return null;
-        }
-
-        @Override
-        public Map<String, Object> getModelAttributes(Object instance) {
-            return Map.of();
-        }
-
-        @Override
-        public void setValue(Object instance, @Nullable String value, BindingResult bindingResult) {
-            bindingResult.reject("test.rejected");
         }
     }
 
@@ -799,7 +685,7 @@ class AdminModelFormServiceImplTest {
         }
     }
 
-    private static final class NoOpValidator implements SmartValidator {
+    private static final class NotBlankNameValidator implements SmartValidator {
 
         @Override
         public boolean supports(Class<?> clazz) {
@@ -808,10 +694,14 @@ class AdminModelFormServiceImplTest {
 
         @Override
         public void validate(Object target, Errors errors) {
+            if (target instanceof TestCategory) {
+                ValidationUtils.rejectIfEmptyOrWhitespace(errors, "name", "test.blank");
+            }
         }
 
         @Override
         public void validate(Object target, Errors errors, Object... validationHints) {
+            validate(target, errors);
         }
     }
 }

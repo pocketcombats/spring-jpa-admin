@@ -7,6 +7,7 @@ import com.pocketcombats.admin.test.JpaTestUtils;
 import com.pocketcombats.admin.test.TestCategory;
 import com.pocketcombats.admin.test.TestFields;
 import com.pocketcombats.admin.test.TestPost;
+import com.pocketcombats.admin.widget.Option;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.PluralAttribute;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.validation.BindingResult;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -53,6 +55,17 @@ class ToManyFormFieldAccessorTest {
                 () -> accessor("posts").setValues(category, List.of("2"), binding(category))
         );
         assertEquals(List.of(1L), category.getPosts().stream().map(TestPost::getId).toList());
+    }
+
+    @Test
+    void readonlyRenderListsOnlyCurrentElements() {
+        seedCategoryWithPost();
+        TestCategory category = em.find(TestCategory.class, 1L);
+
+        // Posts 2 and 3 exist too, but a read-only field only lists what it holds
+        Map<String, ?> attributes = accessor("featuredPosts").getModelAttributes(category, true);
+
+        assertEquals(Map.of("_options", List.of(new Option("1", "Post 1"))), attributes);
     }
 
     @Test

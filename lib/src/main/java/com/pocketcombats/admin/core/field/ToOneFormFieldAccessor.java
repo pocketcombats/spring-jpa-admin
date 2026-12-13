@@ -141,7 +141,10 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
      * doesn't and the field can't autocomplete.
      */
     @Override
-    public Map<String, Object> getModelAttributes(Object instance) {
+    public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
+        if (readonly) {
+            return currentSelectionAttributes(instance);
+        }
         if (autocompleteDisabled()) {
             return preloadedAttributes(queryTargets(0));
         }
@@ -160,6 +163,16 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         }
         warnTruncation(count, count >= probeLimit);
         return truncatedPreloadAttributes(instance, count, count >= probeLimit);
+    }
+
+    private Map<String, Object> currentSelectionAttributes(Object instance) {
+        Object currentValue = getReader().getValue(instance);
+        Option selected = currentValue == null ? Option.EMPTY : currentOption(currentValue);
+        return Map.of(ATTR_OPTIONS, List.of(selected));
+    }
+
+    private Option currentOption(Object currentValue) {
+        return new Option(getEntityStringId(currentValue), currentSelectionLabel(currentValue));
     }
 
     private boolean autocompleteDisabled() {
@@ -235,9 +248,8 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         }
         Object currentValue = getReader().getValue(instance);
         if (currentValue != null) {
-            String currentId = getEntityStringId(currentValue);
-            if (seen.add(currentId)) {
-                valueOptions.add(new Option(currentId, currentSelectionLabel(currentValue)));
+            if (seen.add(getEntityStringId(currentValue))) {
+                valueOptions.add(currentOption(currentValue));
             }
         }
         Map<String, Object> attributes = new HashMap<>();

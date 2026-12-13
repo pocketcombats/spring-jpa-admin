@@ -200,7 +200,16 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
     }
 
     @Override
-    public Map<String, Object> getModelAttributes(Object instance) {
+    public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
+        if (readonly) {
+            // Field that isn't edited only shows its current elements, in collection order; load nothing else.
+            Collection<?> current = (Collection<?>) getReader().getValue(instance);
+            List<Option> options = current == null
+                    ? List.of()
+                    : current.stream().map(this::toOption).toList();
+            return Map.of("_options", options);
+        }
+
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<?> query = cb.createQuery(attributeElementJavaType);
         Root<?> root = query.from(attributeElementJavaType);
@@ -211,11 +220,10 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         }
         List<?> resultList = em.createQuery(query).getResultList();
 
-        return Map.of(
-                "_options",
-                resultList.stream()
-                        .map(entity -> new Option(optionMapper.stringId(entity), optionMapper.label(entity)))
-                        .toList()
-        );
+        return Map.of("_options", resultList.stream().map(this::toOption).toList());
+    }
+
+    private Option toOption(Object entity) {
+        return new Option(optionMapper.stringId(entity), optionMapper.label(entity));
     }
 }

@@ -37,7 +37,12 @@ public interface AdminFormFieldValueAccessor {
     @Nullable Object readValue(Object instance);
 
     /**
-     * Template attributes; may depend on the edited instance (a fresh entity when creating).
+     * Data for the field's widget template, only what displaying the current value needs.
+     *
+     * @param instance the edited entity; a fresh one in the create form
+     * @param readonly whether the current user can't change the value in this form, as decided by the service from
+     *                 field and model configuration and permissions (so, unlike {@link #isWritable()}, it can vary
+     *                 per request)
      */
-    Map<String, ? extends @Nullable Object> getModelAttributes(Object instance);
+    Map<String, ? extends @Nullable Object> getModelAttributes(Object instance, boolean readonly);
 }

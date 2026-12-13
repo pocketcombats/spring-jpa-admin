@@ -49,7 +49,7 @@ public class RawIdFormFieldAccessor extends AbstractFormFieldValueAccessor
     }
 
     @Override
-    public Map<String, Object> getModelAttributes(Object instance) {
+    public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
         return Collections.emptyMap();
     }
 

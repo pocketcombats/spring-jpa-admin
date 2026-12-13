@@ -67,11 +67,13 @@ class EmbeddedFormFieldAccessorTest {
 
     @Test
     void modelAttributesExposePropertiesInDeclarationOrder() {
-        List<?> properties = (List<?>) accessor.getModelAttributes(new Order()).get("_properties");
+        Map<String, Object> modelAttributes = accessor.getModelAttributes(new Order(), false);
+        @SuppressWarnings("unchecked")
+        List<EmbeddedFormFieldProperty> properties = (List<EmbeddedFormFieldProperty>) modelAttributes.get("_properties");
 
         assertEquals(
                 List.of("street", "city", "zip", "unit"),
-                properties.stream().map(p -> ((EmbeddedFormFieldProperty) p).name()).toList()
+                properties.stream().map(EmbeddedFormFieldProperty::name).toList()
         );
     }
 

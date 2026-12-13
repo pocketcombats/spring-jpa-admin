@@ -72,6 +72,13 @@ public final class JpaTestUtils {
     }
 
     /**
+     * Persists {@link TestPost} 1 referencing the given, already seeded, category.
+     */
+    public static void seedPost(EntityManagerFactory emf, long categoryId) {
+        inTransaction(emf, em -> em.persist(new TestPost(1L, em.getReference(TestCategory.class, categoryId))));
+    }
+
+    /**
      * Persists {@link TestCompositeTag} rows {@code "ns:Tag 1".."ns:Tag <count>"}.
      */
     public static void seedCompositeTags(EntityManagerFactory emf, int count) {

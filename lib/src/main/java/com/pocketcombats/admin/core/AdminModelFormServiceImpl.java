@@ -150,18 +150,24 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
                         null,
                         fieldset.fields().stream()
                                 .filter(field -> action == FormAction.UPDATE || field.insertable())
-                                .map(field -> new AdminFormField(
-                                        field.name(),
-                                        field.label(),
-                                        field.description(),
-                                        !editability.isEditable(model, field, action),
-                                        field.template(),
-                                        field.valueAccessor().readValue(entity),
-                                        field.valueAccessor().getModelAttributes(entity)
-                                ))
+                                .map(field -> mapField(model, entity, action, field))
                                 .toList()
                 ))
                 .toList();
+    }
+
+    private AdminFormField mapField(AdminRegisteredModel model, Object entity, FormAction action, AdminModelField field) {
+        boolean readonly = !editability.isEditable(model, field, action);
+        AdminFormFieldValueAccessor accessor = field.valueAccessor();
+        return new AdminFormField(
+                field.name(),
+                field.label(),
+                field.description(),
+                readonly,
+                field.template(),
+                accessor.readValue(entity),
+                accessor.getModelAttributes(entity, readonly)
+        );
     }
 
     @Override

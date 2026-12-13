@@ -57,4 +57,9 @@ public class TestPost {
     public void setPostTime(Instant postTime) {
         this.postTime = postTime;
     }
+
+    @Override
+    public String toString() {
+        return "Post " + id;
+    }
 }

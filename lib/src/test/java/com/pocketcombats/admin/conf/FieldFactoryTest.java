@@ -78,7 +78,7 @@ class FieldFactoryTest {
         assertEquals("admin/widget/custom-toone", field.template());
         assertFalse(isAutocomplete(field), "custom-template fields must never switch to autocomplete");
         assertTrue(
-                field.valueAccessor().getModelAttributes(new TestPost(1L)).containsKey("_options"),
+                field.valueAccessor().getModelAttributes(new TestPost(1L), false).containsKey("_options"),
                 "custom templates rely on the preloaded _options contract"
         );
     }
@@ -90,7 +90,7 @@ class FieldFactoryTest {
         AdminModelField field = formField(PlainModel.class, 2, TestPost.class, "category", Map.of());
 
         assertFalse(isAutocomplete(field), "an unregistered or non-searchable target is never autocomplete-eligible");
-        assertTrue(field.valueAccessor().getModelAttributes(new TestPost(1L)).containsKey("_options"));
+        assertTrue(field.valueAccessor().getModelAttributes(new TestPost(1L), false).containsKey("_options"));
     }
 
     @Test
@@ -100,7 +100,7 @@ class FieldFactoryTest {
         AdminModelField field = formField(PlainModel.class, 2, TestComment.class, "tag");
 
         assertFalse(isAutocomplete(field, new TestComment(1L, null)), "composite-id targets are never autocomplete-eligible");
-        assertTrue(field.valueAccessor().getModelAttributes(new TestComment(1L, null)).containsKey("_options"));
+        assertTrue(field.valueAccessor().getModelAttributes(new TestComment(1L, null), false).containsKey("_options"));
     }
 
     @Test
@@ -201,7 +201,7 @@ class FieldFactoryTest {
     }
 
     private static boolean isAutocomplete(AdminModelField field, Object instance) {
-        Map<String, ?> attributes = field.valueAccessor().getModelAttributes(instance);
+        Map<String, ?> attributes = field.valueAccessor().getModelAttributes(instance, false);
         return Boolean.TRUE.equals(attributes.get("_autocomplete"));
     }
 

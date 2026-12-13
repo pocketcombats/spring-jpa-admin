@@ -411,6 +411,7 @@ Next, let's move the `category` and `tags` fields into a dedicated fieldset name
 Note that the "Author" field isn't editable.
 This is because the entity column is marked as `updatable = false`, so editing it wouldn't have any effect anyway.
 You can also force a form field to be read-only by setting `insertable = false` or `updatable = false` on the `@AdminField` annotation, even if the entity column doesn't impose these restrictions.
+A read-only relation field shows only its current value: its choices aren't loaded, and a custom template for it receives just the current selection in `_options`.
 
 #### Widgets and Custom Widgets
 The "Text" and "Tags" fields may not be very helpful in their default form.

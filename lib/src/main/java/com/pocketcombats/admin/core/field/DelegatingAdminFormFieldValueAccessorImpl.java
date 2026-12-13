@@ -57,7 +57,7 @@ public class DelegatingAdminFormFieldValueAccessorImpl extends AbstractFormField
     }
 
     @Override
-    public Map<String, Object> getModelAttributes(Object instance) {
+    public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
         return Collections.emptyMap();
     }
 }

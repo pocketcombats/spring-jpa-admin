@@ -29,7 +29,7 @@ import org.springframework.validation.BindingResult;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -90,6 +90,33 @@ class ToOneFormFieldAccessorTest {
         );
     }
 
+    // For renders whose contract is not querying the target table: both query methods throw.
+    private ToOneFormFieldAccessor nonQueryingAccessor(int threshold) {
+        return new ToOneFormFieldAccessor(
+                em,
+                new DefaultConversionService(),
+                categoryAttribute(),
+                true,
+                true,
+                threshold,
+                MAX_COUNTED,
+                TestFields.reader(TestPost.class, "category"),
+                TestFields.writer(TestPost.class, "category"),
+                optionMapper(),
+                null
+        ) {
+            @Override
+            protected int probeTargetCount(int limit) {
+                throw new AssertionError("must not probe the target-table size");
+            }
+
+            @Override
+            protected List<?> queryTargets(int limit) {
+                throw new AssertionError("must not load target options");
+            }
+        };
+    }
+
     private EntityOptionMapper optionMapper() {
         return new EntityOptionMapper(em, new DefaultConversionService(), new ToStringValueFormatter());
     }
@@ -105,9 +132,21 @@ class ToOneFormFieldAccessorTest {
 
     // Post 1 referencing the given category.
     private static void seedPost(long categoryId) {
-        JpaTestUtils.inTransaction(jpa.emf(), tx ->
-                tx.persist(new TestPost(1L, tx.getReference(TestCategory.class, categoryId)))
-        );
+        JpaTestUtils.seedPost(jpa.emf(), categoryId);
+    }
+
+    // Option of a category seeded by seedCategories
+    private static Option category(long id) {
+        return new Option("id" + id, "Category " + id);
+    }
+
+    // Options of categories 1..count, in id order
+    private static List<Option> categories(int count) {
+        return LongStream.rangeClosed(1, count).mapToObj(ToOneFormFieldAccessorTest::category).toList();
+    }
+
+    private static List<Option> withEmptyChoice(List<Option> options) {
+        return Stream.concat(Stream.of(Option.EMPTY), options.stream()).toList();
     }
 
     private static BindingResult binding(TestPost post) {
@@ -118,7 +157,7 @@ class ToOneFormFieldAccessorTest {
     void largeTargetTableRendersAutocompleteWithoutPreloadingOptions() {
         seedCategories(THRESHOLD + 1);
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true).getModelAttributes(new TestPost(1L), false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
         assertEquals("", attributes.get("_currentId"), "a fresh entity means no current selection");
@@ -129,24 +168,18 @@ class ToOneFormFieldAccessorTest {
     void smallTargetTableRendersPreloadedOptionsWithEmptySentinel() {
         seedCategories(THRESHOLD);
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true).getModelAttributes(new TestPost(1L), false);
 
-        assertFalse(attributes.containsKey("_autocomplete"));
-        List<?> options = (List<?>) attributes.get("_options");
-        assertEquals(THRESHOLD + 1, options.size(), "expected empty sentinel plus one option per row");
-        assertEquals(Option.EMPTY, options.get(0));
+        assertEquals(Map.of("_options", withEmptyChoice(categories(THRESHOLD))), attributes);
     }
 
     @Test
     void requiredRelationRendersPreloadedOptionsWithoutEmptySentinel() {
         seedCategories(THRESHOLD);
 
-        Map<String, ?> attributes = accessor(false).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(false).getModelAttributes(new TestPost(1L), false);
 
-        assertEquals(
-                Set.of(new Option("id1", "Category 1"), new Option("id2", "Category 2")),
-                Set.copyOf((List<?>) attributes.get("_options"))
-        );
+        assertEquals(Map.of("_options", categories(THRESHOLD)), attributes);
     }
 
     @Test
@@ -154,11 +187,10 @@ class ToOneFormFieldAccessorTest {
         int rows = THRESHOLD + 2;
         seedCategories(rows);
 
-        Map<String, ?> attributes = accessor(true, true, -1).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true, true, -1).getModelAttributes(new TestPost(1L), false);
 
-        assertFalse(attributes.containsKey("_autocomplete"));
-        List<?> options = (List<?>) attributes.get("_options");
-        assertEquals(rows + 1, options.size(), "every row preloaded (uncapped), plus the empty sentinel");
+        assertEquals(Map.of("_options", withEmptyChoice(categories(rows))), attributes,
+                "every row preloaded (uncapped), plus the empty choice");
     }
 
     @Test
@@ -167,14 +199,14 @@ class ToOneFormFieldAccessorTest {
         // autocomplete, so a large target is preloaded capped at the threshold and flagged partial.
         seedCategories(5);
 
-        Map<String, ?> attributes = accessor(true, false, THRESHOLD).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true, false, THRESHOLD).getModelAttributes(new TestPost(1L), false);
 
         assertFalse(attributes.containsKey("_autocomplete"));
         assertEquals(Boolean.TRUE, attributes.get("_truncated"));
         assertEquals(THRESHOLD, attributes.get("_shownCount"), "only the first N rows are preloaded");
         assertEquals("5", attributes.get("_totalApprox"));
-        assertEquals(THRESHOLD + 1, ((List<?>) attributes.get("_options")).size(),
-                "empty sentinel + the first N options");
+        assertEquals(withEmptyChoice(categories(THRESHOLD)), attributes.get("_options"),
+                "empty choice + the first N options");
     }
 
     @Test
@@ -183,7 +215,7 @@ class ToOneFormFieldAccessorTest {
         // so the note reports "N+" rather than scanning the whole table.
         seedCategories(5);
 
-        Map<String, ?> attributes = accessor(true, false, THRESHOLD, 3).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true, false, THRESHOLD, 3).getModelAttributes(new TestPost(1L), false);
 
         assertEquals(Boolean.TRUE, attributes.get("_truncated"));
         assertEquals((THRESHOLD + 1) + "+", attributes.get("_totalApprox"),
@@ -198,11 +230,11 @@ class ToOneFormFieldAccessorTest {
         seedPost(5L);
         TestPost managed = em.find(TestPost.class, 1L);
 
-        Map<String, ?> attributes = accessor(true, false, THRESHOLD).getModelAttributes(managed);
+        Map<String, ?> attributes = accessor(true, false, THRESHOLD).getModelAttributes(managed, false);
 
-        List<?> options = (List<?>) attributes.get("_options");
-        assertTrue(
-                options.stream().map(o -> ((Option) o).id()).anyMatch("id5"::equals),
+        assertEquals(
+                withEmptyChoice(List.of(category(1), category(2), category(5))),
+                attributes.get("_options"),
                 "current selection (past the cap) must remain selectable"
         );
         assertEquals(THRESHOLD + 1, attributes.get("_shownCount"), "first N plus the current selection");
@@ -212,10 +244,9 @@ class ToOneFormFieldAccessorTest {
     void maxValueThresholdPreloadsAllOptionsWithoutOverflowing() {
         seedCategories(2);
 
-        Map<String, ?> attributes = accessor(true, true, Integer.MAX_VALUE).getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = accessor(true, true, Integer.MAX_VALUE).getModelAttributes(new TestPost(1L), false);
 
-        assertFalse(attributes.containsKey("_autocomplete"));
-        assertEquals(3, ((List<?>) attributes.get("_options")).size());
+        assertEquals(Map.of("_options", withEmptyChoice(categories(2))), attributes);
     }
 
     @Test
@@ -223,27 +254,21 @@ class ToOneFormFieldAccessorTest {
         // Threshold 0 means "always autocomplete": the outcome is predetermined, so the size probe
         // must be skipped altogether.
         seedCategories(THRESHOLD + 1);
-        ToOneFormFieldAccessor accessor = new ToOneFormFieldAccessor(
-                em,
-                new DefaultConversionService(),
-                categoryAttribute(),
-                true,
-                true,
-                0,
-                MAX_COUNTED,
-                TestFields.reader(TestPost.class, "category"),
-                TestFields.writer(TestPost.class, "category"),
-                optionMapper(),
-                null
-        ) {
-            @Override
-            protected int probeTargetCount(int limit) {
-                // Not probing IS the contract here, so the seam throws.
-                throw new AssertionError("threshold 0 must not probe the target-table size");
-            }
-        };
 
-        assertEquals(Boolean.TRUE, accessor.getModelAttributes(new TestPost(1L)).get("_autocomplete"));
+        Map<String, ?> attributes = nonQueryingAccessor(0).getModelAttributes(new TestPost(1L), false);
+
+        assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
+    }
+
+    @Test
+    void readonlyRenderLoadsOnlyTheCurrentSelection() {
+        seedCategories(THRESHOLD + 1);
+        seedPost(2L);
+
+        Map<String, ?> attributes = nonQueryingAccessor(THRESHOLD)
+                .getModelAttributes(em.find(TestPost.class, 1L), true);
+
+        assertEquals(Map.of("_options", List.of(category(2))), attributes);
     }
 
     @Test
@@ -252,7 +277,7 @@ class ToOneFormFieldAccessorTest {
         seedPost(2L);
         TestPost managed = em.find(TestPost.class, 1L);
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(managed);
+        Map<String, ?> attributes = accessor(true).getModelAttributes(managed, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
         assertEquals("id2", attributes.get("_currentId"));
@@ -274,7 +299,7 @@ class ToOneFormFieldAccessorTest {
         });
         TestPost managed = em.find(TestPost.class, 1L);
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(managed);
+        Map<String, ?> attributes = accessor(true).getModelAttributes(managed, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
         assertEquals("id2", attributes.get("_currentId"), "the dangling id must still be submitted back");
@@ -290,7 +315,7 @@ class ToOneFormFieldAccessorTest {
             detached = loader.find(TestPost.class, 1L);
         }
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(detached);
+        Map<String, ?> attributes = accessor(true).getModelAttributes(detached, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
         assertEquals("id2", attributes.get("_currentId"), "id must be readable without initializing the proxy");
@@ -307,7 +332,7 @@ class ToOneFormFieldAccessorTest {
             detached.getCategory().getName();
         }
 
-        Map<String, ?> attributes = accessor(true).getModelAttributes(detached);
+        Map<String, ?> attributes = accessor(true).getModelAttributes(detached, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
         assertEquals("id2", attributes.get("_currentId"));
@@ -436,7 +461,14 @@ class ToOneFormFieldAccessorTest {
 
         AdminSelectOptionsResponse response = accessor(true).collectOptions(null, 1, Integer.MAX_VALUE);
 
-        assertEquals(3, response.results().size());
+        assertEquals(
+                List.of(
+                        new AdminSelectOption("id1", "Category 1"),
+                        new AdminSelectOption("id2", "Category 2"),
+                        new AdminSelectOption("id3", "Category 3")
+                ),
+                response.results()
+        );
         assertFalse(response.hasMore());
     }
 

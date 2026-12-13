@@ -56,6 +56,7 @@ public final class TestModels {
 
         private String label;
         private @Nullable IdentifiableType<?> entityType;
+        private boolean updatable = true;
         private int pageSize = 20;
         private List<AdminModelListField> listFields = List.of();
         private @Nullable SearchPredicateFactory searchPredicateFactory;
@@ -77,6 +78,11 @@ public final class TestModels {
         /** Completes the metamodel part of the entity details, id attribute included. */
         public Builder entityType(IdentifiableType<?> entityType) {
             this.entityType = entityType;
+            return this;
+        }
+
+        public Builder updatable(boolean updatable) {
+            this.updatable = updatable;
             return this;
         }
 
@@ -122,7 +128,7 @@ public final class TestModels {
                             entityType == null ? null : idAttribute(entityType)
                     ),
                     true,
-                    true,
+                    updatable,
                     pageSize,
                     listFields,
                     null,

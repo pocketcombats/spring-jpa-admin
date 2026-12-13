@@ -66,7 +66,7 @@ class AdminModelRegistryBuilderTest {
                 .addModel(OrderIndependentCategoryModel.class)
                 .build();
 
-        Map<String, ?> attributes = categoryField(registry).valueAccessor().getModelAttributes(new TestPost(1L));
+        Map<String, ?> attributes = categoryField(registry).valueAccessor().getModelAttributes(new TestPost(1L), false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
     }

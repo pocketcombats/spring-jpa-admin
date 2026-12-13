@@ -115,7 +115,7 @@ public class TemporalFormFieldValueAccessor extends AbstractFormFieldValueAccess
     }
 
     @Override
-    public Map<String, Object> getModelAttributes(Object instance) {
+    public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
         Map<String, Object> attributes = new LinkedHashMap<>(3);
         attributes.put("_inputType", kind.inputType);
         if (kind.step != null) {
