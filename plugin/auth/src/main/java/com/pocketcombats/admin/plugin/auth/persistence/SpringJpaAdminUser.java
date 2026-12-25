@@ -4,6 +4,7 @@ import com.pocketcombats.admin.AdminField;
 import com.pocketcombats.admin.AdminFieldset;
 import com.pocketcombats.admin.AdminLink;
 import com.pocketcombats.admin.AdminModel;
+import com.pocketcombats.admin.AdminModelPermissions;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +19,7 @@ import java.util.Set;
         searchFields = "username",
         listFields = {"username", "enabled"},
         filterFields = {"enabled", "authorities"},
+        permissions = @AdminModelPermissions(edit = "ROLE_JPA_SUPERADMIN", create = "ROLE_JPA_SUPERADMIN"),
         fieldsets = {
                 @AdminFieldset(
                         fields = {"username", "password", "enabled", "authorities"}

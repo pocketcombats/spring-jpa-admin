@@ -2,6 +2,7 @@ package com.pocketcombats.admin.plugin.auth.persistence;
 
 import com.pocketcombats.admin.AdminField;
 import com.pocketcombats.admin.AdminModel;
+import com.pocketcombats.admin.AdminModelPermissions;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
 
 @AdminModel(
-        listFields = {"authority", "description"}
+        listFields = {"authority", "description"},
+        permissions = @AdminModelPermissions(edit = "ROLE_JPA_SUPERADMIN", create = "ROLE_JPA_SUPERADMIN")
 )
 @Entity
 @Table(name = "spring_admin_authority")
