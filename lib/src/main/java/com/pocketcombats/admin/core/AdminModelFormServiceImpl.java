@@ -380,7 +380,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     public EntityDetails create(String modelName) throws UnknownModelException {
         AdminRegisteredModel model = modelRegistry.resolve(modelName);
 
-        if (!permissionService.canCreate(model)) {
+        if (!model.insertable() || !permissionService.canCreate(model)) {
             throw new AccessDeniedException("You don't have permission to create " + modelName);
         }
 
@@ -397,7 +397,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     ) throws UnknownModelException {
         AdminRegisteredModel model = modelRegistry.resolve(modelName);
 
-        if (!permissionService.canCreate(model)) {
+        if (!model.insertable() || !permissionService.canCreate(model)) {
             throw new AccessDeniedException("You don't have permission to create " + modelName);
         }
 

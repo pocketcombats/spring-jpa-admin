@@ -56,6 +56,7 @@ public final class TestModels {
 
         private String label;
         private @Nullable IdentifiableType<?> entityType;
+        private boolean insertable = true;
         private boolean updatable = true;
         private int pageSize = 20;
         private List<AdminModelListField> listFields = List.of();
@@ -78,6 +79,11 @@ public final class TestModels {
         /** Completes the metamodel part of the entity details, id attribute included. */
         public Builder entityType(IdentifiableType<?> entityType) {
             this.entityType = entityType;
+            return this;
+        }
+
+        public Builder insertable(boolean insertable) {
+            this.insertable = insertable;
             return this;
         }
 
@@ -127,7 +133,7 @@ public final class TestModels {
                             entityType,
                             entityType == null ? null : idAttribute(entityType)
                     ),
-                    true,
+                    insertable,
                     updatable,
                     pageSize,
                     listFields,

@@ -412,6 +412,20 @@ class AdminModelFormServiceImplTest {
     }
 
     @Test
+    void createIsDeniedOnNonInsertableModel() {
+        AdminRegisteredModel model = TestModels.model("category", TestCategory.class)
+                .entityType(jpa.emf().getMetamodel().entity(TestCategory.class))
+                .insertable(false)
+                .fields(textField(TestCategory.class, "id", false), textField(TestCategory.class, "name", true))
+                .build();
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> service(model).create("category", formData("model-field-id", "7", "model-field-name", "Fresh"))
+        );
+    }
+
+    @Test
     void blankCreateFormIsDeniedWithoutCreatePermission() {
         StubPermissionService permissions = new StubPermissionService();
         permissions.denyCreate("category");

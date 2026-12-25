@@ -18,7 +18,7 @@ final class FieldEditability {
      */
     boolean isEditable(AdminRegisteredModel model, AdminModelField field, FormAction action) {
         return switch (action) {
-            case CREATE -> field.insertable() && permissionService.canCreate(model);
+            case CREATE -> model.insertable() && field.insertable() && permissionService.canCreate(model);
             case UPDATE -> model.updatable() && field.updatable() && permissionService.canEdit(model);
         };
     }
