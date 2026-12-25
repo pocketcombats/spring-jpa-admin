@@ -22,6 +22,8 @@ public class SpringJpaAdminAuthService {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpringJpaAdminAuthService.class);
 
+    private static final String UNKNOWN_AGENT = "unknown";
+
     private final SpringJpaAdminUserRepository userRepository;
     private final EntityManager em;
     private final PasswordEncoder passwordEncoder;
@@ -62,7 +64,12 @@ public class SpringJpaAdminAuthService {
         log.setUser(em.getReference(SpringJpaAdminUser.class, userId));
         log.setTimestamp(Instant.now());
         log.setAddress(StringUtils.abbreviate(RequestAddress.resolve(request), 50));
-        log.setAgent(StringUtils.abbreviate(request.getHeader("User-Agent"), 125));
+        log.setAgent(resolveAgent(request));
         em.persist(log);
+    }
+
+    private static String resolveAgent(HttpServletRequest request) {
+        String agent = request.getHeader("User-Agent");
+        return agent == null ? UNKNOWN_AGENT : StringUtils.abbreviate(agent, 125);
     }
 }
