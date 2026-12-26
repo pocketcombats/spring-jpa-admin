@@ -45,7 +45,7 @@ class AdminModelOptionsServiceImplTest {
         AdminModelOptionsServiceImpl service = service(false);
 
         assertThrows(AccessDeniedException.class, () -> service.options("post", "category", null, 1));
-        assertThrows(AccessDeniedException.class, () -> service.resolve("post", "category", "id5"));
+        assertThrows(AccessDeniedException.class, () -> service.resolve("post", "category", "5"));
     }
 
     @Test
@@ -61,7 +61,7 @@ class AdminModelOptionsServiceImplTest {
         // Distinguishable content: equality against this proves the accessor's data actually
         // flowed through the service (an empty response would be record-equal to any other).
         AdminSelectOptionsResponse response = new AdminSelectOptionsResponse(
-                List.of(new AdminSelectOption("id1", "One"), new AdminSelectOption("id2", "Two")),
+                List.of(new AdminSelectOption("1", "One"), new AdminSelectOption("2", "Two")),
                 true
         );
         when(accessor.autocompleteSupported()).thenReturn(true);
@@ -72,11 +72,11 @@ class AdminModelOptionsServiceImplTest {
 
     @Test
     void resolveWrapsResolvedOptionInSinglePageResponse() throws UnknownModelException {
-        AdminSelectOption option = new AdminSelectOption("id5", "Five");
+        AdminSelectOption option = new AdminSelectOption("5", "Five");
         when(accessor.autocompleteSupported()).thenReturn(true);
-        when(accessor.resolveOption("id5")).thenReturn(option);
+        when(accessor.resolveOption("5")).thenReturn(option);
 
-        AdminSelectOptionsResponse actual = service().resolve("post", "category", "id5");
+        AdminSelectOptionsResponse actual = service().resolve("post", "category", "5");
 
         assertEquals(List.of(option), actual.results());
         assertFalse(actual.hasMore());
@@ -87,7 +87,7 @@ class AdminModelOptionsServiceImplTest {
         // resolveOption is deliberately left unstubbed: an unresolvable value resolves to null
         when(accessor.autocompleteSupported()).thenReturn(true);
 
-        AdminSelectOptionsResponse actual = service().resolve("post", "category", "id999");
+        AdminSelectOptionsResponse actual = service().resolve("post", "category", "999");
 
         assertEquals(List.of(), actual.results());
         assertFalse(actual.hasMore());
@@ -114,7 +114,7 @@ class AdminModelOptionsServiceImplTest {
         when(accessor.autocompleteSupported()).thenReturn(false);
 
         assertThrows(UnknownModelException.class, () -> service().options("post", "category", null, 1));
-        assertThrows(UnknownModelException.class, () -> service().resolve("post", "category", "id5"));
+        assertThrows(UnknownModelException.class, () -> service().resolve("post", "category", "5"));
         verify(accessor, never()).collectOptions(any(), anyInt(), anyInt());
         verify(accessor, never()).resolveOption(any());
     }

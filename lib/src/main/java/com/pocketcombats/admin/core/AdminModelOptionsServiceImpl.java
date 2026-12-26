@@ -46,9 +46,9 @@ public class AdminModelOptionsServiceImpl implements AdminModelOptionsService {
     public AdminSelectOptionsResponse resolve(
             String modelName,
             String fieldName,
-            String value
+            String id
     ) throws UnknownModelException {
-        AdminSelectOption option = resolveField(modelName, fieldName).resolveOption(value);
+        AdminSelectOption option = resolveField(modelName, fieldName).resolveOption(id);
         return new AdminSelectOptionsResponse(option == null ? List.of() : List.of(option), false);
     }
 

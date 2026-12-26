@@ -1,5 +1,6 @@
 package com.pocketcombats.admin.core.filter;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.formatter.ToStringValueFormatter;
 import com.pocketcombats.admin.test.JpaTestHarness;
@@ -48,7 +49,7 @@ class ToOneFilterOptionsCollectorTest {
                 em,
                 em.getMetamodel().entity(TestPost.class),
                 em.getMetamodel().entity(TestPost.class).getAttribute("category"),
-                new EntityOptionMapper(em, new DefaultConversionService(), new ToStringValueFormatter())
+                new EntityOptionMapper(new EntityIdConverter(em, new DefaultConversionService()), new ToStringValueFormatter())
         );
 
         List<ModelFilterOption> options = collector.collectOptions(root -> em.getCriteriaBuilder().conjunction());

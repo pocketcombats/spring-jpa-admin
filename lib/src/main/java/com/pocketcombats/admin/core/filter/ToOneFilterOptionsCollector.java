@@ -24,7 +24,7 @@ public class ToOneFilterOptionsCollector extends AbstractAttributeFilterOptionsC
     @Override
     protected List<ModelFilterOption> mapResults(List<?> resultList) {
         return resultList.stream()
-                .map(relation -> new ModelFilterOption(optionMapper.label(relation), optionMapper.stringId(relation)))
+                .map(optionMapper::toFilterOption)
                 .toList();
     }
 }

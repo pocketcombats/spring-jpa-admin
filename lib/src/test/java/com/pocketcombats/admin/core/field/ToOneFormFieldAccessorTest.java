@@ -1,5 +1,6 @@
 package com.pocketcombats.admin.core.field;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.formatter.ToStringValueFormatter;
 import com.pocketcombats.admin.core.search.SearchPredicateFactory;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -45,10 +46,12 @@ class ToOneFormFieldAccessorTest {
     static JpaTestHarness jpa = JpaTestHarness.withDefaultEntities();
 
     private EntityManager em;
+    private EntityIdConverter idConverter;
 
     @BeforeEach
     void openEntityManager() {
         em = jpa.em();
+        idConverter = new EntityIdConverter(em, new DefaultConversionService());
     }
 
     private ToOneFormFieldAccessor accessor(boolean optional) {
@@ -77,7 +80,7 @@ class ToOneFormFieldAccessorTest {
     ) {
         return new ToOneFormFieldAccessor(
                 em,
-                new DefaultConversionService(),
+                idConverter,
                 categoryAttribute(),
                 optional,
                 autocompleteCapable,
@@ -94,7 +97,7 @@ class ToOneFormFieldAccessorTest {
     private ToOneFormFieldAccessor nonQueryingAccessor(int threshold) {
         return new ToOneFormFieldAccessor(
                 em,
-                new DefaultConversionService(),
+                idConverter,
                 categoryAttribute(),
                 true,
                 true,
@@ -118,7 +121,7 @@ class ToOneFormFieldAccessorTest {
     }
 
     private EntityOptionMapper optionMapper() {
-        return new EntityOptionMapper(em, new DefaultConversionService(), new ToStringValueFormatter());
+        return new EntityOptionMapper(idConverter, new ToStringValueFormatter());
     }
 
     private SingularAttribute<?, ?> categoryAttribute() {
@@ -137,7 +140,7 @@ class ToOneFormFieldAccessorTest {
 
     // Option of a category seeded by seedCategories
     private static Option category(long id) {
-        return new Option("id" + id, "Category " + id);
+        return new Option(Long.toString(id), "Category " + id);
     }
 
     // Options of categories 1..count, in id order
@@ -159,9 +162,8 @@ class ToOneFormFieldAccessorTest {
 
         Map<String, ?> attributes = accessor(true).getModelAttributes(new TestPost(1L), false);
 
-        assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
-        assertEquals("", attributes.get("_currentId"), "a fresh entity means no current selection");
-        assertFalse(attributes.containsKey("_options"), "options must not be preloaded for large tables");
+        assertEquals(Map.of("_autocomplete", Boolean.TRUE), attributes,
+                "no preloaded options, and no current label for a fresh entity");
     }
 
     @Test
@@ -280,7 +282,6 @@ class ToOneFormFieldAccessorTest {
         Map<String, ?> attributes = accessor(true).getModelAttributes(managed, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
-        assertEquals("id2", attributes.get("_currentId"));
         assertEquals("Category 2", attributes.get("_currentLabel"));
     }
 
@@ -302,7 +303,6 @@ class ToOneFormFieldAccessorTest {
         Map<String, ?> attributes = accessor(true).getModelAttributes(managed, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
-        assertEquals("id2", attributes.get("_currentId"), "the dangling id must still be submitted back");
         assertEquals("#2", attributes.get("_currentLabel"), "the raw id stands in for the missing row's label");
     }
 
@@ -318,7 +318,6 @@ class ToOneFormFieldAccessorTest {
         Map<String, ?> attributes = accessor(true).getModelAttributes(detached, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
-        assertEquals("id2", attributes.get("_currentId"), "id must be readable without initializing the proxy");
         assertEquals("#2", attributes.get("_currentLabel"), "label must fall back to the raw id, not initialize the proxy");
     }
 
@@ -335,22 +334,21 @@ class ToOneFormFieldAccessorTest {
         Map<String, ?> attributes = accessor(true).getModelAttributes(detached, false);
 
         assertEquals(Boolean.TRUE, attributes.get("_autocomplete"));
-        assertEquals("id2", attributes.get("_currentId"));
         assertEquals("Category 2", attributes.get("_currentLabel"),
                 "an initialized relation must keep its label after detaching");
     }
 
     @Test
-    void readValueReturnsPrefixedIdOfCurrentRelation() {
-        seedCategories(1);
-        seedPost(1L);
+    void readValueReturnsIdOfCurrentRelation() {
+        seedCategories(2);
+        seedPost(2L);
 
-        assertEquals("id1", accessor(true).readValue(em.find(TestPost.class, 1L)));
+        assertEquals("2", accessor(true).readValue(em.find(TestPost.class, 1L)));
     }
 
     @Test
-    void readValueReturnsEmptySentinelForNullRelation() {
-        assertEquals(Option.EMPTY.id(), accessor(true).readValue(new TestPost(1L)));
+    void readValueReturnsEmptyStringForNullRelation() {
+        assertEquals("", accessor(true).readValue(new TestPost(1L)));
     }
 
     @ParameterizedTest(name = "{2}")
@@ -370,9 +368,8 @@ class ToOneFormFieldAccessorTest {
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"", "   ", "-1"})
-    void absentBlankOrSentinelValueClearsOptionalRelation(String value) {
+    @NullAndEmptySource
+    void absentOrEmptyValueClearsOptionalRelation(@Nullable String value) {
         TestPost post = new TestPost(1L, new TestCategory(9L, "Current"));
         BindingResult binding = binding(post);
 
@@ -383,7 +380,7 @@ class ToOneFormFieldAccessorTest {
     }
 
     @Test
-    void blankValueOnRequiredRelationIsRejected() {
+    void emptyValueOnRequiredRelationIsRejected() {
         TestCategory current = new TestCategory(9L, "Current");
         TestPost post = new TestPost(1L, current);
         BindingResult binding = binding(post);
@@ -395,8 +392,8 @@ class ToOneFormFieldAccessorTest {
     }
 
     @ParameterizedTest
-    // no prefix / unconvertible / empty id / nonexistent
-    @ValueSource(strings = {"5", "idxyz", "id", "id999"})
+    // unconvertible / nonexistent
+    @ValueSource(strings = {"xyz", "999"})
     void setValueRejectsUnresolvableValue(String value) {
         seedCategories(1);
         TestCategory current = new TestCategory(9L, "Current");
@@ -410,19 +407,19 @@ class ToOneFormFieldAccessorTest {
     }
 
     @Test
-    void setValueResolvesEntityReferenceByStrippedId() {
+    void setValueResolvesEntityReferenceById() {
         seedCategories(3);
         TestPost post = new TestPost(1L);
         BindingResult binding = binding(post);
 
-        accessor(false).setValue(post, "id2", binding);
+        accessor(false).setValue(post, "2", binding);
 
         assertFalse(binding.hasErrors());
         assertEquals("Category 2", post.getCategory().getName());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "-1", "5", "idABC", "id", "id999"})
+    @ValueSource(strings = {"xyz", "999"})
     void resolveOptionReturnsNullForUnresolvableValues(String value) {
         seedCategories(1);
 
@@ -430,12 +427,12 @@ class ToOneFormFieldAccessorTest {
     }
 
     @Test
-    void resolveOptionReturnsMatchingOptionForValidPrefixedId() {
+    void resolveOptionReturnsMatchingOptionForValidId() {
         seedCategories(3);
 
         assertEquals(
-                new AdminSelectOption("id2", "Category 2"),
-                accessor(true).resolveOption("id2")
+                new AdminSelectOption("2", "Category 2"),
+                accessor(true).resolveOption("2")
         );
     }
 
@@ -447,11 +444,11 @@ class ToOneFormFieldAccessorTest {
         AdminSelectOptionsResponse secondPage = accessor(true).collectOptions(null, 2, 2);
 
         assertEquals(
-                List.of(new AdminSelectOption("id1", "Category 1"), new AdminSelectOption("id2", "Category 2")),
+                List.of(new AdminSelectOption("1", "Category 1"), new AdminSelectOption("2", "Category 2")),
                 firstPage.results()
         );
         assertTrue(firstPage.hasMore());
-        assertEquals(List.of(new AdminSelectOption("id3", "Category 3")), secondPage.results());
+        assertEquals(List.of(new AdminSelectOption("3", "Category 3")), secondPage.results());
         assertFalse(secondPage.hasMore());
     }
 
@@ -463,9 +460,9 @@ class ToOneFormFieldAccessorTest {
 
         assertEquals(
                 List.of(
-                        new AdminSelectOption("id1", "Category 1"),
-                        new AdminSelectOption("id2", "Category 2"),
-                        new AdminSelectOption("id3", "Category 3")
+                        new AdminSelectOption("1", "Category 1"),
+                        new AdminSelectOption("2", "Category 2"),
+                        new AdminSelectOption("3", "Category 3")
                 ),
                 response.results()
         );
@@ -498,7 +495,7 @@ class ToOneFormFieldAccessorTest {
 
         AdminSelectOptionsResponse response = accessor(true).collectOptions("2", 1, 20);
 
-        assertEquals(List.of(new AdminSelectOption("id2", "Category 2")), response.results());
+        assertEquals(List.of(new AdminSelectOption("2", "Category 2")), response.results());
         assertFalse(response.hasMore());
     }
 
@@ -511,6 +508,6 @@ class ToOneFormFieldAccessorTest {
         AdminSelectOptionsResponse response =
                 accessor(true, true, THRESHOLD, MAX_COUNTED, search).collectOptions("Category 1", 1, 20);
 
-        assertEquals(List.of(new AdminSelectOption("id1", "Category 1")), response.results());
+        assertEquals(List.of(new AdminSelectOption("1", "Category 1")), response.results());
     }
 }

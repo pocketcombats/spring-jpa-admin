@@ -3,6 +3,7 @@ package com.pocketcombats.admin.conf;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.AdminModelField;
 import com.pocketcombats.admin.core.AdminModelRegistry;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
 import com.pocketcombats.admin.core.field.AutocompleteOptionsAccessor;
 import com.pocketcombats.admin.core.formatter.SpelExpressionContextFactory;
@@ -86,7 +87,7 @@ class AdminModelRegistryBuilderTest {
 
         assertTrue(accessor.autocompleteSupported(), "a searchable registration must make the field serve options");
         assertEquals(
-                List.of(new AdminSelectOption("id2", "Category 2")),
+                List.of(new AdminSelectOption("2", "Category 2")),
                 accessor.collectOptions("Category 2", 1, 20).results(),
                 "the searchable registration's factory must be baked in and applied by collectOptions"
         );
@@ -117,10 +118,12 @@ class AdminModelRegistryBuilderTest {
     private AdminModelRegistryBuilder builder(int maxPreloadedOptions) {
         EntityManager em = jpa.em();
         SpelExpressionContextFactory spelContextFactory = new SpelExpressionContextFactory();
+        DefaultConversionService conversionService = new DefaultConversionService();
         return new AdminModelRegistryBuilder(
                 em,
                 new DefaultListableBeanFactory(),
-                new DefaultConversionService(),
+                conversionService,
+                new EntityIdConverter(em, conversionService),
                 spelContextFactory,
                 new AdminModelLinkFactory(em, spelContextFactory),
                 new ActionsFactory(new NoOpAdminHistoryWriter(), List.of()),

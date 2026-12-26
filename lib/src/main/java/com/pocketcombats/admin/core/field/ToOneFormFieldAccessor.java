@@ -1,12 +1,12 @@
 package com.pocketcombats.admin.core.field;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.property.AdminModelPropertyReader;
 import com.pocketcombats.admin.core.property.AdminModelPropertyWriter;
 import com.pocketcombats.admin.core.search.SearchPredicateFactory;
 import com.pocketcombats.admin.data.form.AdminSelectOption;
 import com.pocketcombats.admin.data.form.AdminSelectOptionsResponse;
-import com.pocketcombats.admin.util.ConversionUtils;
 import com.pocketcombats.admin.widget.Option;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
@@ -21,7 +21,6 @@ import jakarta.persistence.metamodel.SingularAttribute;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.validation.BindingResult;
 
 import java.util.ArrayList;
@@ -36,19 +35,16 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
 
     private static final Logger LOG = LoggerFactory.getLogger(ToOneFormFieldAccessor.class);
 
-    private static final String ID_PREFIX = "id";
-
     // Widget template-data keys. Templates reference these by string literal, so keep them in sync.
     private static final String ATTR_OPTIONS = "_options";
     private static final String ATTR_AUTOCOMPLETE = "_autocomplete";
-    private static final String ATTR_CURRENT_ID = "_currentId";
     private static final String ATTR_CURRENT_LABEL = "_currentLabel";
     private static final String ATTR_TRUNCATED = "_truncated";
     private static final String ATTR_SHOWN_COUNT = "_shownCount";
     private static final String ATTR_TOTAL_APPROX = "_totalApprox";
 
     private final EntityManager em;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final boolean optional;
     // Structural capability to render as an autocomplete: a searchable, single-id target not pinned to
     // a custom template. Orthogonal to maxPreloadedOptions, which decides *when* to switch: an
@@ -78,7 +74,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
 
     public ToOneFormFieldAccessor(
             EntityManager em,
-            ConversionService conversionService,
+            EntityIdConverter idConverter,
             SingularAttribute<?, ?> attribute,
             boolean optional,
             boolean autocompleteCapable,
@@ -92,7 +88,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         super(attribute.getName(), reader, writer);
 
         this.em = em;
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.attribute = attribute;
         this.optional = optional;
         this.maxPreloadedOptions = maxPreloadedOptions;
@@ -131,7 +127,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
     @Override
     public String readValue(Object instance) {
         Object currentValue = getReader().getValue(instance);
-        return getEntityStringId(currentValue);
+        return currentValue == null ? "" : idConverter.stringId(currentValue);
     }
 
     /**
@@ -172,7 +168,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
     }
 
     private Option currentOption(Object currentValue) {
-        return new Option(getEntityStringId(currentValue), currentSelectionLabel(currentValue));
+        return new Option(idConverter.stringId(currentValue), currentSelectionLabel(currentValue));
     }
 
     private boolean autocompleteDisabled() {
@@ -183,8 +179,6 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(ATTR_AUTOCOMPLETE, Boolean.TRUE);
         Object currentValue = getReader().getValue(instance);
-        // Submit-encoded id of the current selection, "" when there is none
-        attributes.put(ATTR_CURRENT_ID, currentValue == null ? "" : getEntityStringId(currentValue));
         if (currentValue != null) {
             attributes.put(ATTR_CURRENT_LABEL, currentSelectionLabel(currentValue));
         }
@@ -221,12 +215,8 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
     }
 
     private Map<String, Object> preloadedAttributes(List<?> targets) {
-        List<Option> valueOptions = targets.stream().map(this::toOption).toList();
+        List<Option> valueOptions = targets.stream().map(optionMapper::toOption).toList();
         return Map.of(ATTR_OPTIONS, withEmptySentinel(valueOptions));
-    }
-
-    private Option toOption(Object entity) {
-        return new Option(getEntityStringId(entity), optionMapper.label(entity));
     }
 
     /**
@@ -242,15 +232,13 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         List<Option> valueOptions = new ArrayList<>(targets.size() + 1);
         Set<String> seen = new HashSet<>();
         for (Object target : targets) {
-            Option option = toOption(target);
+            Option option = optionMapper.toOption(target);
             valueOptions.add(option);
             seen.add(option.id());
         }
         Object currentValue = getReader().getValue(instance);
-        if (currentValue != null) {
-            if (seen.add(getEntityStringId(currentValue))) {
-                valueOptions.add(currentOption(currentValue));
-            }
+        if (currentValue != null && seen.add(idConverter.stringId(currentValue))) {
+            valueOptions.add(currentOption(currentValue));
         }
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(ATTR_OPTIONS, withEmptySentinel(valueOptions));
@@ -286,7 +274,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
                 // entity rather than face an error page.
             }
         }
-        return "#" + optionMapper.stringId(currentValue);
+        return "#" + idConverter.stringId(currentValue);
     }
 
     /**
@@ -366,40 +354,21 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         boolean hasMore = resultList.size() > safePageSize;
         List<AdminSelectOption> options = resultList.stream()
                 .limit(safePageSize)
-                .map(this::toSelectOption)
+                .map(optionMapper::toSelectOption)
                 .toList();
         return new AdminSelectOptionsResponse(options, hasMore);
     }
 
     @Override
-    public @Nullable AdminSelectOption resolveOption(String value) {
-        Object referenceId = parseReferenceId(value);
-        if (referenceId == null) {
-            return null;
-        }
-        Object entity = em.find(attribute.getJavaType(), referenceId);
-        return entity == null ? null : toSelectOption(entity);
+    public @Nullable AdminSelectOption resolveOption(String id) {
+        Object entity = findTarget(id);
+        return entity == null ? null : optionMapper.toSelectOption(entity);
     }
 
-    // Strips the ID_PREFIX and converts the remainder to the target's id type; null when the value
-    // isn't a well-formed submit-ready id.
-    private @Nullable Object parseReferenceId(String value) {
-        if (!value.startsWith(ID_PREFIX)) {
-            return null;
-        }
-        return ConversionUtils.tryConvert(conversionService, value.substring(ID_PREFIX.length()), attributeIdType);
-    }
-
-    private AdminSelectOption toSelectOption(Object entity) {
-        return new AdminSelectOption(getEntityStringId(entity), optionMapper.label(entity));
-    }
-
-    private String getEntityStringId(@Nullable Object entity) {
-        if (entity == null) {
-            return Option.EMPTY.id();
-        } else {
-            return ID_PREFIX + optionMapper.stringId(entity);
-        }
+    // Null when the id is malformed or the entity doesn't exist
+    private @Nullable Object findTarget(String stringId) {
+        Object id = idConverter.parseId(attributeIdType, stringId);
+        return id == null ? null : em.find(attribute.getJavaType(), id);
     }
 
     /**
@@ -412,32 +381,27 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         if (targetIdAttributeName == null) {
             return null;
         }
-        Object id = ConversionUtils.tryConvert(conversionService, query.trim(), attributeIdType);
+        Object id = idConverter.parseId(attributeIdType, query.trim());
         return id == null ? null : cb.equal(root.get(targetIdAttributeName), id);
     }
 
     @Override
     public void setValue(Object instance, @Nullable String value, BindingResult bindingResult) {
-        if (value == null || value.isBlank() || Option.EMPTY.id().equals(value)) {
+        if (value == null || value.isEmpty()) {
             if (optional) {
                 getWriter().setValue(instance, null);
             } else {
-                // The classic select never submits blank for a required relation; the autocomplete
+                // The classic select never submits empty for a required relation; the autocomplete
                 // widget can, so reject it instead of writing null into a non-optional attribute.
                 bindingResult.rejectValue(getName(), "jakarta.validation.constraints.NotNull.message");
             }
             return;
         }
-        Object referenceId = parseReferenceId(value);
-        if (referenceId == null) {
+        Object target = findTarget(value);
+        if (target == null) {
             bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
             return;
         }
-        Object reference = em.find(attribute.getJavaType(), referenceId);
-        if (reference == null) {
-            bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
-            return;
-        }
-        getWriter().setValue(instance, reference);
+        getWriter().setValue(instance, target);
     }
 }

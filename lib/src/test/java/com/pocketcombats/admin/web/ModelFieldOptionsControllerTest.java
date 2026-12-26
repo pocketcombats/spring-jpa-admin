@@ -32,10 +32,10 @@ class ModelFieldOptionsControllerTest {
     void idParameterTakesPrecedenceOverSearchQuery() throws Exception {
         // A present id dispatches to resolution, ignoring q/page
         JsonNode body = readJsonResponse(get("/admin/post/field/category/options")
-                .param("q", "cat").param("page", "3").param("id", "id5"));
+                .param("q", "cat").param("page", "3").param("id", "5"));
 
         assertEquals("resolve", body.at("/results/0/id").asText());
-        assertEquals("post/category/id5", body.at("/results/0/text").asText());
+        assertEquals("post/category/5", body.at("/results/0/text").asText());
     }
 
     @ParameterizedTest
@@ -61,7 +61,7 @@ class ModelFieldOptionsControllerTest {
         // as 404, so exercise each.
         mockMvc.perform(get("/admin/nope/field/category/options"))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(get("/admin/nope/field/category/options").param("id", "id5"))
+        mockMvc.perform(get("/admin/nope/field/category/options").param("id", "5"))
                 .andExpect(status().isNotFound());
     }
 
@@ -109,13 +109,13 @@ class ModelFieldOptionsControllerTest {
         public AdminSelectOptionsResponse resolve(
                 String modelName,
                 String fieldName,
-                String value
+                String id
         ) throws UnknownModelException {
             if (failure != null) {
                 throw failure;
             }
             return new AdminSelectOptionsResponse(
-                    List.of(new AdminSelectOption("resolve", modelName + "/" + fieldName + "/" + value)),
+                    List.of(new AdminSelectOption("resolve", modelName + "/" + fieldName + "/" + id)),
                     false
             );
         }

@@ -4,6 +4,7 @@ import com.pocketcombats.admin.core.AdminModelEntitiesListServiceImpl;
 import com.pocketcombats.admin.core.AdminModelListEntityMapper;
 import com.pocketcombats.admin.core.AdminModelListField;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
 import com.pocketcombats.admin.core.formatter.ToStringValueFormatter;
 import com.pocketcombats.admin.data.list.AdminEntityListEntry;
@@ -67,7 +68,7 @@ class AdminModelEntitiesListSortingTest {
                 em,
                 new StubPermissionService(),
                 conversionService,
-                new AdminModelListEntityMapper(em, conversionService)
+                new AdminModelListEntityMapper(new EntityIdConverter(em, conversionService))
         );
     }
 

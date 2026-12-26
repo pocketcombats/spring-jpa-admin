@@ -63,20 +63,16 @@ public class EnumFormFieldValueAccessor extends AbstractFormFieldValueAccessor
     @Override
     public String readValue(Object instance) {
         Enum<?> value = (Enum<?>) getReader().getValue(instance);
-        if (value == null) {
-            return Option.EMPTY.id();
-        } else {
-            return String.valueOf(value.ordinal());
-        }
+        return value == null ? "" : String.valueOf(value.ordinal());
     }
 
     @Override
     public void setValue(Object instance, @Nullable String value, BindingResult bindingResult) {
-        if (Option.EMPTY.id().equals(value)) {
+        if ("".equals(value)) {
             if (optional) {
                 getWriter().setValue(instance, null);
             } else {
-                // A required field's select never offers the empty option; a submitted sentinel is a
+                // A required field's select never offers the empty option; an empty submission is a
                 // stale or hand-crafted form and must not write null into a non-optional attribute.
                 bindingResult.rejectValue(getName(), "jakarta.validation.constraints.NotNull.message");
             }

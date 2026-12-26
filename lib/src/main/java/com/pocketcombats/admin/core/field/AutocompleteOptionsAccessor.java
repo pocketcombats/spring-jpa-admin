@@ -33,9 +33,9 @@ public interface AutocompleteOptionsAccessor {
     );
 
     /**
-     * Resolves a single option for the given submit-ready value, used to prefill the current selection.
+     * Resolves a single option for the given entity id, used to prefill the current selection.
      *
-     * @return the option, or {@code null} when the value is empty or the entity no longer exists
+     * @return the option, or {@code null} when the id is empty or the entity no longer exists
      */
-    @Nullable AdminSelectOption resolveOption(String value);
+    @Nullable AdminSelectOption resolveOption(String id);
 }

@@ -2,10 +2,9 @@ package com.pocketcombats.admin.history;
 
 import com.pocketcombats.admin.core.AdminModelListEntityMapper;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
-import com.pocketcombats.admin.util.EntityUtils;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import jakarta.persistence.EntityManager;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,16 +22,16 @@ public class AdminHistoryWriterImpl implements AdminHistoryWriter {
 
     private final AdminModelListEntityMapper mapper;
     private final EntityManager em;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
 
     public AdminHistoryWriterImpl(
             AdminModelListEntityMapper mapper,
             EntityManager em,
-            ConversionService conversionService
+            EntityIdConverter idConverter
     ) {
         this.mapper = mapper;
         this.em = em;
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
     }
 
     @Override
@@ -41,7 +40,7 @@ public class AdminHistoryWriterImpl implements AdminHistoryWriter {
         Instant now = Instant.now();
         String username = resolveUsername();
         for (Object entity : entities) {
-            String id = resolveId(entity);
+            String id = idConverter.stringId(entity);
             String representation = StringUtils.abbreviate(
                     Objects.toString(mapper.entityRepresentation(model, entity), ""),
                     MAX_REPR_LENGTH
@@ -62,10 +61,6 @@ public class AdminHistoryWriterImpl implements AdminHistoryWriter {
     @Transactional(rollbackFor = Exception.class)
     public void record(AdminRegisteredModel model, String action, Object entity) {
         record(model, action, List.of(entity));
-    }
-
-    private String resolveId(Object entity) {
-        return EntityUtils.getEntityStringId(em, conversionService, entity);
     }
 
     protected String resolveUsername() {

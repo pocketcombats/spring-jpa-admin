@@ -3,6 +3,7 @@ package com.pocketcombats.admin.core.links;
 import com.pocketcombats.admin.core.AdminModelListEntityMapper;
 import com.pocketcombats.admin.core.AdminModelListField;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
 import com.pocketcombats.admin.data.form.AdminRelationLink;
 import com.pocketcombats.admin.data.form.AdminRelationPreview;
@@ -141,12 +142,13 @@ class AdminRelationLinkServiceTest {
     }
 
     private AdminRelationLinkService service(AdminRegisteredModel... models) {
+        EntityIdConverter idConverter = new EntityIdConverter(em, conversionService);
         return new AdminRelationLinkService(
                 TestModels.registry(models),
-                new AdminModelListEntityMapper(em, conversionService),
+                new AdminModelListEntityMapper(idConverter),
                 em,
                 permissions,
-                conversionService
+                idConverter
         );
     }
 

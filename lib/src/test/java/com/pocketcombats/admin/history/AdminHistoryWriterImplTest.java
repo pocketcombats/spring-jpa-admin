@@ -3,6 +3,7 @@ package com.pocketcombats.admin.history;
 import com.pocketcombats.admin.core.AdminModelListEntityMapper;
 import com.pocketcombats.admin.core.AdminModelListField;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.test.JpaTestHarness;
 import com.pocketcombats.admin.test.JpaTestUtils;
 import com.pocketcombats.admin.test.TestCategory;
@@ -51,10 +52,11 @@ class AdminHistoryWriterImplTest {
 
     private void record(AdminRegisteredModel model) {
         JpaTestUtils.inTransaction(jpa.emf(), em -> {
+            EntityIdConverter idConverter = new EntityIdConverter(em, conversionService);
             AdminHistoryWriterImpl writer = new AdminHistoryWriterImpl(
-                    new AdminModelListEntityMapper(em, conversionService),
+                    new AdminModelListEntityMapper(idConverter),
                     em,
-                    conversionService
+                    idConverter
             );
             writer.record(model, "update", em.find(TestCategory.class, 1L));
         });

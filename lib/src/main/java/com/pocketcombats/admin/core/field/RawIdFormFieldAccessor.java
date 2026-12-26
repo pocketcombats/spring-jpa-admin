@@ -1,15 +1,14 @@
 package com.pocketcombats.admin.core.field;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.property.AdminModelPropertyReader;
 import com.pocketcombats.admin.core.property.AdminModelPropertyWriter;
-import com.pocketcombats.admin.util.EntityUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.metamodel.IdentifiableType;
 import jakarta.persistence.metamodel.SingularAttribute;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.validation.BindingResult;
 
 import java.util.Collections;
@@ -19,7 +18,7 @@ public class RawIdFormFieldAccessor extends AbstractFormFieldValueAccessor
         implements AdminFormFieldSingularValueAccessor {
 
     private final EntityManager em;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final boolean optional;
 
     private final SingularAttribute<?, ?> attribute;
@@ -27,7 +26,7 @@ public class RawIdFormFieldAccessor extends AbstractFormFieldValueAccessor
 
     public RawIdFormFieldAccessor(
             EntityManager em,
-            ConversionService conversionService,
+            EntityIdConverter idConverter,
             Attribute<?, ?> attribute,
             boolean optional,
             AdminModelPropertyReader reader,
@@ -36,7 +35,7 @@ public class RawIdFormFieldAccessor extends AbstractFormFieldValueAccessor
         super(attribute.getName(), reader, writer);
 
         this.em = em;
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.optional = optional;
 
         this.attribute = (SingularAttribute<?, ?>) attribute;
@@ -56,39 +55,25 @@ public class RawIdFormFieldAccessor extends AbstractFormFieldValueAccessor
     @Override
     public Object readValue(Object instance) {
         Object reference = getReader().getValue(instance);
-        if (reference == null) {
-            return "";
-        } else {
-            return getEntityStringId(reference);
-        }
+        return reference == null ? "" : idConverter.stringId(reference);
     }
 
     @Override
     public void setValue(Object instance, @Nullable String value, BindingResult bindingResult) {
         if (StringUtils.isBlank(value)) {
-            if (!optional) {
-                bindingResult.rejectValue(getName(), "jakarta.validation.constraints.NotNull.message");
-            } else {
+            if (optional) {
                 getWriter().setValue(instance, null);
-            }
-        } else {
-            Object referenceId;
-            try {
-                referenceId = conversionService.convert(value, attributeIdType);
-            } catch (Exception e) {
-                bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
-                return;
-            }
-            Object reference = em.find(attribute.getJavaType(), referenceId);
-            if (reference == null) {
-                bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
             } else {
-                getWriter().setValue(instance, reference);
+                bindingResult.rejectValue(getName(), "jakarta.validation.constraints.NotNull.message");
             }
+            return;
         }
-    }
-
-    protected String getEntityStringId(Object entity) {
-        return EntityUtils.getEntityStringId(em, conversionService, entity);
+        Object id = idConverter.parseId(attributeIdType, value);
+        Object reference = id == null ? null : em.find(attribute.getJavaType(), id);
+        if (reference == null) {
+            bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
+            return;
+        }
+        getWriter().setValue(instance, reference);
     }
 }

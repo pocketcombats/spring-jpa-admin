@@ -45,7 +45,7 @@ public class ToManyFilterOptionsCollector implements FilterOptionsCollector {
         query.select(root.get(attribute.getName())).distinct(true);
         List<?> resultList = em.createQuery(query).getResultList();
         return resultList.stream()
-                .map(relation -> new ModelFilterOption(optionMapper.label(relation), optionMapper.stringId(relation)))
+                .map(optionMapper::toFilterOption)
                 .sorted(Comparator.comparing(ModelFilterOption::label))
                 .toList();
     }

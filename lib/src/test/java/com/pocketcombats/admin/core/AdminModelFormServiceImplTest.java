@@ -34,7 +34,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.StaticMessageSource;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.security.access.AccessDeniedException;
@@ -69,10 +68,12 @@ class AdminModelFormServiceImplTest {
     private static final String UNCONVERTIBLE_INSTANT = "2023-06-38T33:00";
 
     private EntityManager em;
+    private EntityIdConverter idConverter;
 
     @BeforeEach
     void setUp() {
         em = jpa.em();
+        idConverter = new EntityIdConverter(em, DefaultConversionService.getSharedInstance());
         JpaTestUtils.seedCategories(jpa.emf(), 2);
     }
 
@@ -442,21 +443,20 @@ class AdminModelFormServiceImplTest {
 
     private TestableFormService service(AdminRegisteredModel model, AdminPermissionService permissions) {
         AdminModelRegistryImpl registry = TestModels.registry(model);
-        ConversionService conversionService = DefaultConversionService.getSharedInstance();
         return new TestableFormService(
                 registry,
                 new NoOpAdminHistoryWriter(),
                 new AdminRelationLinkService(
                         registry,
-                        new AdminModelListEntityMapper(em, conversionService),
+                        new AdminModelListEntityMapper(idConverter),
                         em,
                         permissions,
-                        conversionService
+                        idConverter
                 ),
                 em,
                 new NotBlankNameValidator(),
                 permissions,
-                conversionService,
+                idConverter,
                 new StaticMessageSource()
         );
     }
@@ -479,14 +479,13 @@ class AdminModelFormServiceImplTest {
 
     // Category with its inverse-mapped, hence read-only, lazy posts collection
     private AdminRegisteredModel categoryWithPostsModel() {
-        ConversionService conversionService = DefaultConversionService.getSharedInstance();
         ToManyFormFieldAccessor postsAccessor = new ToManyFormFieldAccessor(
                 em,
-                conversionService,
+                idConverter,
                 (PluralAttribute<?, ?, ?>) em.getMetamodel().entity(TestCategory.class).getAttribute("posts"),
                 TestFields.reader(TestCategory.class, "posts"),
                 TestFields.writer(TestCategory.class, "posts"),
-                new EntityOptionMapper(em, conversionService, new ToStringValueFormatter())
+                new EntityOptionMapper(idConverter, new ToStringValueFormatter())
         );
         return TestModels.model("category", TestCategory.class)
                 .label("Category")
@@ -533,7 +532,7 @@ class AdminModelFormServiceImplTest {
     private ToOneFormFieldAccessor categoryAccessor() {
         return new ToOneFormFieldAccessor(
                 em,
-                DefaultConversionService.getSharedInstance(),
+                idConverter,
                 em.getMetamodel().entity(TestPost.class).getSingularAttribute("category"),
                 true,
                 false,
@@ -541,13 +540,13 @@ class AdminModelFormServiceImplTest {
                 Integer.MAX_VALUE,
                 TestFields.reader(TestPost.class, "category"),
                 TestFields.writer(TestPost.class, "category"),
-                new EntityOptionMapper(em, DefaultConversionService.getSharedInstance(), new ToStringValueFormatter()),
+                new EntityOptionMapper(idConverter, new ToStringValueFormatter()),
                 null
         );
     }
 
     private static Option categoryOption(long id) {
-        return new Option("id" + id, "Category " + id);
+        return new Option(Long.toString(id), "Category " + id);
     }
 
     private static AdminFormField formField(EntityDetails details, String name) {
@@ -612,11 +611,11 @@ class AdminModelFormServiceImplTest {
                 EntityManager em,
                 SmartValidator validator,
                 AdminPermissionService permissionService,
-                ConversionService conversionService,
+                EntityIdConverter idConverter,
                 StaticMessageSource messageSource
         ) {
             super(modelRegistry, historyWriter, relationLinkService, em, validator,
-                    permissionService, conversionService, messageSource);
+                    permissionService, idConverter, messageSource);
         }
 
         @Override

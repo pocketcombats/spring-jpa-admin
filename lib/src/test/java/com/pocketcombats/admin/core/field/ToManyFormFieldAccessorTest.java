@@ -1,5 +1,6 @@
 package com.pocketcombats.admin.core.field;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.formatter.ToStringValueFormatter;
 import com.pocketcombats.admin.test.JpaTestHarness;
@@ -13,8 +14,6 @@ import jakarta.persistence.metamodel.PluralAttribute;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
@@ -104,14 +103,13 @@ class ToManyFormFieldAccessorTest {
         assertTrue(category.getFeaturedPosts().isEmpty());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"not-a-number", ""})
-    void unresolvableIdIsRejectedWithoutTouchingCollection(String value) {
+    @Test
+    void unparseableIdIsRejectedWithoutTouchingCollection() {
         seedCategoryWithPost();
         TestCategory category = em.find(TestCategory.class, 1L);
         BindingResult binding = binding(category);
 
-        accessor("featuredPosts").setValues(category, List.of("2", value), binding);
+        accessor("featuredPosts").setValues(category, List.of("2", "not-a-number"), binding);
 
         assertTrue(binding.hasFieldErrors("featuredPosts"));
         assertEquals(
@@ -151,13 +149,14 @@ class ToManyFormFieldAccessorTest {
     }
 
     private ToManyFormFieldAccessor accessor(String attributeName) {
+        EntityIdConverter idConverter = new EntityIdConverter(em, new DefaultConversionService());
         return new ToManyFormFieldAccessor(
                 em,
-                new DefaultConversionService(),
+                idConverter,
                 (PluralAttribute<?, ?, ?>) em.getMetamodel().entity(TestCategory.class).getAttribute(attributeName),
                 TestFields.reader(TestCategory.class, attributeName),
                 TestFields.writer(TestCategory.class, attributeName),
-                new EntityOptionMapper(em, new DefaultConversionService(), new ToStringValueFormatter())
+                new EntityOptionMapper(idConverter, new ToStringValueFormatter())
         );
     }
 

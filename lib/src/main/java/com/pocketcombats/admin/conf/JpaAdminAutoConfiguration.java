@@ -68,12 +68,13 @@ public class JpaAdminAutoConfiguration implements Ordered {
             ApplicationContext context,
             EntityManager em,
             ConversionService conversionService,
+            EntityIdConverter idConverter,
             SpelExpressionContextFactory spelExpressionContextFactory,
             AdminModelLinkFactory linksFactory,
             ActionsFactory actionsFactory
     ) {
         Supplier<AdminModelRegistry> factory = () -> buildRegistry(
-                context, em, conversionService, spelExpressionContextFactory, linksFactory, actionsFactory
+                context, em, conversionService, idConverter, spelExpressionContextFactory, linksFactory, actionsFactory
         );
         if (JpaAdminBootstrap.isAsyncJpaBootstrap(environment)) {
             // spring.jpa.bootstrap=async builds the EntityManagerFactory on a background thread; reading
@@ -92,6 +93,7 @@ public class JpaAdminAutoConfiguration implements Ordered {
             ApplicationContext context,
             EntityManager em,
             ConversionService conversionService,
+            EntityIdConverter idConverter,
             SpelExpressionContextFactory spelExpressionContextFactory,
             AdminModelLinkFactory linksFactory,
             ActionsFactory actionsFactory
@@ -106,6 +108,7 @@ public class JpaAdminAutoConfiguration implements Ordered {
                 em,
                 context.getAutowireCapableBeanFactory(),
                 conversionService,
+                idConverter,
                 spelExpressionContextFactory,
                 linksFactory,
                 actionsFactory,
@@ -155,7 +158,7 @@ public class JpaAdminAutoConfiguration implements Ordered {
             EntityManager em,
             SmartValidator validator,
             AdminPermissionService permissionService,
-            ConversionService conversionService,
+            EntityIdConverter idConverter,
             MessageSource messageSource
     ) {
         LOG.debug("Registering default AdminModelFormService");
@@ -167,7 +170,7 @@ public class JpaAdminAutoConfiguration implements Ordered {
                 em,
                 validator,
                 permissionService,
-                conversionService,
+                idConverter,
                 messageSource
         );
     }
@@ -191,14 +194,14 @@ public class JpaAdminAutoConfiguration implements Ordered {
     public AdminHistoryWriter adminHistoryWriter(
             AdminModelListEntityMapper mapper,
             EntityManager em,
-            ConversionService conversionService
+            EntityIdConverter idConverter
     ) {
         if (properties.isDisableHistory()) {
             return new NoOpAdminHistoryWriter();
         } else {
             LOG.debug("Registering default AdminHistoryWriter");
 
-            return new AdminHistoryWriterImpl(mapper, em, conversionService);
+            return new AdminHistoryWriterImpl(mapper, em, idConverter);
         }
     }
 
@@ -224,9 +227,9 @@ public class JpaAdminAutoConfiguration implements Ordered {
             AdminModelListEntityMapper mapper,
             EntityManager em,
             AdminPermissionService permissionService,
-            ConversionService conversionService
+            EntityIdConverter idConverter
     ) {
-        return new AdminRelationLinkService(modelRegistry, mapper, em, permissionService, conversionService);
+        return new AdminRelationLinkService(modelRegistry, mapper, em, permissionService, idConverter);
     }
 
     @Bean
@@ -261,11 +264,13 @@ public class JpaAdminAutoConfiguration implements Ordered {
     }
 
     @Bean
-    public AdminModelListEntityMapper adminModelListEntityMapper(
-            EntityManager em,
-            ConversionService conversionService
-    ) {
-        return new AdminModelListEntityMapper(em, conversionService);
+    public EntityIdConverter adminEntityIdConverter(EntityManager em, ConversionService conversionService) {
+        return new EntityIdConverter(em, conversionService);
+    }
+
+    @Bean
+    public AdminModelListEntityMapper adminModelListEntityMapper(EntityIdConverter idConverter) {
+        return new AdminModelListEntityMapper(idConverter);
     }
 
     @Bean

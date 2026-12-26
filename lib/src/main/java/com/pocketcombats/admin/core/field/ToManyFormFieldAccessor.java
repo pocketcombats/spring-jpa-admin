@@ -1,9 +1,9 @@
 package com.pocketcombats.admin.core.field;
 
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.property.AdminModelPropertyReader;
 import com.pocketcombats.admin.core.property.AdminModelPropertyWriter;
-import com.pocketcombats.admin.util.ConversionUtils;
 import com.pocketcombats.admin.util.EntityUtils;
 import com.pocketcombats.admin.widget.Option;
 import jakarta.persistence.EntityManager;
@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.CollectionFactory;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.validation.BindingResult;
 
 import java.util.ArrayList;
@@ -36,7 +35,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
     private static final Logger LOG = LoggerFactory.getLogger(ToManyFormFieldAccessor.class);
 
     private final EntityManager em;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final EntityOptionMapper optionMapper;
 
     private final Class<?> attributeElementJavaType;
@@ -47,7 +46,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
 
     public ToManyFormFieldAccessor(
             EntityManager em,
-            ConversionService conversionService,
+            EntityIdConverter idConverter,
             PluralAttribute<?, ?, ?> attribute,
             AdminModelPropertyReader reader,
             @Nullable AdminModelPropertyWriter writer,
@@ -63,7 +62,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         }
 
         this.em = em;
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.optionMapper = optionMapper;
 
         IdentifiableType<?> elementType = (IdentifiableType<?>) attribute.getElementType();
@@ -113,7 +112,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
             return Collections.emptyList();
         }
         return value.stream()
-                .map(optionMapper::stringId)
+                .map(idConverter::stringId)
                 .toList();
     }
 
@@ -128,7 +127,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         List<Object> ids = new ArrayList<>(values == null ? 0 : values.size());
         if (values != null) {
             for (String value : values) {
-                Object id = ConversionUtils.tryConvert(conversionService, value, attributeElementIdType);
+                Object id = idConverter.parseId(attributeElementIdType, value);
                 if (id == null) {
                     bindingResult.rejectValue(getName(), "spring-jpa-admin.validation.constraints.ValidId.message");
                     return;
@@ -206,7 +205,7 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
             Collection<?> current = (Collection<?>) getReader().getValue(instance);
             List<Option> options = current == null
                     ? List.of()
-                    : current.stream().map(this::toOption).toList();
+                    : current.stream().map(optionMapper::toOption).toList();
             return Map.of("_options", options);
         }
 
@@ -220,10 +219,6 @@ public class ToManyFormFieldAccessor extends AbstractFormFieldValueAccessor
         }
         List<?> resultList = em.createQuery(query).getResultList();
 
-        return Map.of("_options", resultList.stream().map(this::toOption).toList());
-    }
-
-    private Option toOption(Object entity) {
-        return new Option(optionMapper.stringId(entity), optionMapper.label(entity));
+        return Map.of("_options", resultList.stream().map(optionMapper::toOption).toList());
     }
 }

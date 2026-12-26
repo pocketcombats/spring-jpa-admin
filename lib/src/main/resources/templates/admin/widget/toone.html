@@ -11,7 +11,7 @@
     <input type="hidden"
            th:id="${fieldId + '-value'}"
            th:name="${fieldId}"
-           th:value="${field.templateData['_currentId']}"/>
+           th:value="${field.value}"/>
     <input type="text"
            th:id="${fieldId}"
            class="form-control admin-autocomplete-input"
@@ -28,7 +28,6 @@
            th:value="${field.templateData['_currentLabel']}"
            th:data-options-url="@{/admin/{model}/field/{field}/options(model=${entity.modelName}, field=${field.name})}"
            th:data-target="${fieldId + '-value'}"
-           th:data-current="${field.templateData['_currentId']}"
            th:data-msg-no-results="${#messages.msgOrNull('spring-jpa-admin.widget.autocomplete.no-results') ?: 'No matches'}"
            th:data-msg-error="${#messages.msgOrNull('spring-jpa-admin.widget.autocomplete.error') ?: 'Could not load options'}"
            th:placeholder="${#messages.msgOrNull('spring-jpa-admin.widget.autocomplete.placeholder') ?: 'Type to search…'}"/>

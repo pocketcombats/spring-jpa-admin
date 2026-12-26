@@ -12,7 +12,6 @@ import com.pocketcombats.admin.data.form.AdminFormFieldGroup;
 import com.pocketcombats.admin.data.form.AdminRelationLink;
 import com.pocketcombats.admin.data.form.EntityDetails;
 import com.pocketcombats.admin.history.AdminHistoryWriter;
-import com.pocketcombats.admin.util.EntityUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.PersistenceUnitUtil;
@@ -28,8 +27,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.core.convert.ConversionException;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,7 +52,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     private final SmartValidator validator;
     private final AdminPermissionService permissionService;
     private final FieldEditability editability;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final MessageSource messageSource;
 
     public AdminModelFormServiceImpl(
@@ -65,7 +62,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
             EntityManager em,
             SmartValidator validator,
             AdminPermissionService permissionService,
-            ConversionService conversionService,
+            EntityIdConverter idConverter,
             MessageSource messageSource
     ) {
         this.modelRegistry = modelRegistry;
@@ -75,7 +72,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
         this.validator = validator;
         this.permissionService = permissionService;
         this.editability = new FieldEditability(permissionService);
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.messageSource = messageSource;
     }
 
@@ -84,7 +81,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
             // Not persisted (yet): the form must keep posting to the create endpoint
             return null;
         }
-        return EntityUtils.getEntityStringId(em, conversionService, entity);
+        return idConverter.stringId(entity);
     }
 
     @Override
@@ -119,10 +116,8 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private Object findEntity(AdminRegisteredModel model, String stringId) throws UnknownModelException {
         RegisteredEntityDetails entityDetails = model.entityDetails();
-        Object id;
-        try {
-            id = conversionService.convert(stringId, entityDetails.idAttribute().getJavaType());
-        } catch (ConversionException e) {
+        Object id = idConverter.parseId(entityDetails.idAttribute().getJavaType(), stringId);
+        if (id == null) {
             throw new UnknownModelException("No " + model.modelName() + " with id " + stringId);
         }
         CriteriaBuilder cb = em.getCriteriaBuilder();
@@ -288,7 +283,7 @@ public class AdminModelFormServiceImpl implements AdminModelFormService {
             Object conflictingEntity,
             BindingResult bindingResult
     ) {
-        String conflictingEntityId = EntityUtils.getEntityStringId(em, conversionService, conflictingEntity);
+        String conflictingEntityId = idConverter.stringId(conflictingEntity);
         for (var constraint : model.uniqueConstraints()) {
             if (constraint.matches(entity, conflictingEntity)) {
                 String violatingFields = constraint.getFieldLabels().stream()

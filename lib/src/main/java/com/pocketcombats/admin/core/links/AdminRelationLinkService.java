@@ -3,6 +3,7 @@ package com.pocketcombats.admin.core.links;
 import com.pocketcombats.admin.core.AdminModelListEntityMapper;
 import com.pocketcombats.admin.core.AdminModelRegistry;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
 import com.pocketcombats.admin.core.formatter.ValueFormatter;
 import com.pocketcombats.admin.core.permission.AdminPermissionService;
@@ -10,7 +11,6 @@ import com.pocketcombats.admin.data.form.AdminRelationLink;
 import com.pocketcombats.admin.data.form.AdminRelationPreview;
 import com.pocketcombats.admin.data.list.EntityRelation;
 import com.pocketcombats.admin.data.list.Parent;
-import com.pocketcombats.admin.util.EntityUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -20,7 +20,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.convert.ConversionService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,20 +35,20 @@ public class AdminRelationLinkService {
     private final AdminModelListEntityMapper mapper;
     private final EntityManager em;
     private final AdminPermissionService permissionService;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
 
     public AdminRelationLinkService(
             AdminModelRegistry modelRegistry,
             AdminModelListEntityMapper mapper,
             EntityManager em,
             AdminPermissionService permissionService,
-            ConversionService conversionService
+            EntityIdConverter idConverter
     ) {
         this.modelRegistry = modelRegistry;
         this.mapper = mapper;
         this.em = em;
         this.permissionService = permissionService;
-        this.conversionService = conversionService;
+        this.idConverter = idConverter;
     }
 
     public List<AdminRelationLink> collectRelationLinks(AdminRegisteredModel model, Object entity) {
@@ -111,15 +110,11 @@ public class AdminRelationLinkService {
             @Nullable ValueFormatter formatter
     ) {
         if (formatter != null) {
-            return new AdminRelationPreview(resolveId(entity), formatter.format(entity));
+            return new AdminRelationPreview(idConverter.stringId(entity), formatter.format(entity));
         } else {
             Object representation = mapper.entityRepresentation(model, entity);
-            return new AdminRelationPreview(resolveId(entity), Objects.toString(representation, null));
+            return new AdminRelationPreview(idConverter.stringId(entity), Objects.toString(representation, null));
         }
-    }
-
-    private String resolveId(Object entity) {
-        return EntityUtils.getEntityStringId(em, conversionService, entity);
     }
 
     @Transactional(readOnly = true)
@@ -128,11 +123,8 @@ public class AdminRelationLinkService {
         if (!permissionService.canView(model)) {
             throw new AccessDeniedException("You don't have permission to view " + relation.model());
         }
-        Object id = conversionService.convert(
-                relation.id(),
-                model.entityDetails().idAttribute().getJavaType()
-        );
-        Object entity = em.find(model.entityDetails().entityClass(), id);
+        Object id = idConverter.parseId(model.entityDetails().idAttribute().getJavaType(), relation.id());
+        Object entity = id == null ? null : em.find(model.entityDetails().entityClass(), id);
         if (entity == null) {
             throw new UnknownModelException(
                     "Entity " + relation.id() + " of model " + relation.model() + " does not exist"

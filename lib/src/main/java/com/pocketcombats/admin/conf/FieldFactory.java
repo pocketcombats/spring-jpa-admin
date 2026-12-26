@@ -5,6 +5,7 @@ import com.pocketcombats.admin.AdminFieldOverride;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.AdminModelField;
 import com.pocketcombats.admin.core.AdminModelListField;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.EntityOptionMapper;
 import com.pocketcombats.admin.core.field.*;
 import com.pocketcombats.admin.core.filter.AdminModelFilter;
@@ -68,6 +69,7 @@ public class FieldFactory {
 
     private final EntityManager em;
     private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final SpelExpressionContextFactory spelExpressionContextFactory;
     private final int maxPreloadedOptions;
     private final int maxCountedOptions;
@@ -88,6 +90,7 @@ public class FieldFactory {
     public FieldFactory(
             EntityManager em,
             ConversionService conversionService,
+            EntityIdConverter idConverter,
             SpelExpressionContextFactory spelExpressionContextFactory,
             int maxPreloadedOptions,
             int maxCountedOptions,
@@ -100,6 +103,7 @@ public class FieldFactory {
     ) {
         this.em = em;
         this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.spelExpressionContextFactory = spelExpressionContextFactory;
         this.maxPreloadedOptions = maxPreloadedOptions;
         this.maxCountedOptions = maxCountedOptions;
@@ -591,7 +595,7 @@ public class FieldFactory {
                         attribute, reader, writer
                 );
                 case MANY_TO_MANY, ONE_TO_MANY -> new ToManyFormFieldAccessor(
-                        em, conversionService,
+                        em, idConverter,
                         (PluralAttribute<?, ?, ?>) attribute, reader, writer, createOptionMapper(name)
                 );
                 case BASIC -> selectBasicFormFieldAccessor(name, isOptional(fieldConfig, attribute), reader, writer);
@@ -674,7 +678,7 @@ public class FieldFactory {
     ) {
         if (isRawId(fieldConfig)) {
             return new RawIdFormFieldAccessor(
-                    em, conversionService,
+                    em, idConverter,
                     attribute,
                     isOptional(fieldConfig, attribute),
                     reader, writer
@@ -683,7 +687,7 @@ public class FieldFactory {
             boolean autocompleteCapable = (fieldConfig == null || !StringUtils.hasText(fieldConfig.template()))
                     && searchFactoriesByEntity.containsKey(attribute.getJavaType());
             return new ToOneFormFieldAccessor(
-                    em, conversionService,
+                    em, idConverter,
                     (SingularAttribute<?, ?>) attribute,
                     isOptional(fieldConfig, attribute),
                     autocompleteCapable,
@@ -697,7 +701,7 @@ public class FieldFactory {
     }
 
     private EntityOptionMapper createOptionMapper(String fieldName) {
-        return new EntityOptionMapper(em, conversionService, createValueFormatter(fieldName));
+        return new EntityOptionMapper(idConverter, createValueFormatter(fieldName));
     }
 
     private ValueFormatter createValueFormatter(String fieldName) {

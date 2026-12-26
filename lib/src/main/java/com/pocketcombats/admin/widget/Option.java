@@ -10,7 +10,10 @@ public record Option(
         boolean localize
 ) implements Serializable {
 
-    public static final Option EMPTY = new Option("-1", "spring-jpa-admin.choice.empty", true);
+    /**
+     * The "none" choice offered by optional select widgets.
+     */
+    public static final Option EMPTY = new Option("", "spring-jpa-admin.choice.empty", true);
 
     public Option(String id, @Nullable String label) {
         this(id, label, false);

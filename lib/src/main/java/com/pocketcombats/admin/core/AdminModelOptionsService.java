@@ -19,11 +19,11 @@ public interface AdminModelOptionsService {
     ) throws UnknownModelException;
 
     /**
-     * Resolves the single option matching the given submit-ready value, used to prefill the widget.
+     * Resolves the single option matching the given entity id, used to prefill the widget.
      */
     AdminSelectOptionsResponse resolve(
             String modelName,
             String fieldName,
-            String value
+            String id
     ) throws UnknownModelException;
 }

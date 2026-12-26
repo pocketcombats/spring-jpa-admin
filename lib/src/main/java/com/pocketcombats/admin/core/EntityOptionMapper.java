@@ -1,9 +1,9 @@
 package com.pocketcombats.admin.core;
 
+import com.pocketcombats.admin.core.filter.ModelFilterOption;
 import com.pocketcombats.admin.core.formatter.ValueFormatter;
-import com.pocketcombats.admin.util.EntityUtils;
-import jakarta.persistence.EntityManager;
-import org.springframework.core.convert.ConversionService;
+import com.pocketcombats.admin.data.form.AdminSelectOption;
+import com.pocketcombats.admin.widget.Option;
 
 /**
  * Maps a relation target entity to the string id / display label pair used by option-producing
@@ -11,25 +11,12 @@ import org.springframework.core.convert.ConversionService;
  */
 public class EntityOptionMapper {
 
-    private final EntityManager em;
-    private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final ValueFormatter valueFormatter;
 
-    public EntityOptionMapper(
-            EntityManager em,
-            ConversionService conversionService,
-            ValueFormatter valueFormatter
-    ) {
-        this.em = em;
-        this.conversionService = conversionService;
+    public EntityOptionMapper(EntityIdConverter idConverter, ValueFormatter valueFormatter) {
+        this.idConverter = idConverter;
         this.valueFormatter = valueFormatter;
-    }
-
-    /**
-     * The entity's identifier in string form.
-     */
-    public String stringId(Object entity) {
-        return EntityUtils.getEntityStringId(em, conversionService, entity);
     }
 
     /**
@@ -37,5 +24,26 @@ public class EntityOptionMapper {
      */
     public String label(Object entity) {
         return valueFormatter.format(entity);
+    }
+
+    /**
+     * The entity as a selectable option: its string id and {@link #label label}.
+     */
+    public Option toOption(Object entity) {
+        return new Option(idConverter.stringId(entity), label(entity));
+    }
+
+    /**
+     * The entity as an autocomplete option.
+     */
+    public AdminSelectOption toSelectOption(Object entity) {
+        return new AdminSelectOption(idConverter.stringId(entity), label(entity));
+    }
+
+    /**
+     * The entity as a list filter option.
+     */
+    public ModelFilterOption toFilterOption(Object entity) {
+        return new ModelFilterOption(label(entity), idConverter.stringId(entity));
     }
 }

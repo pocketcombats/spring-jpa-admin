@@ -17,16 +17,17 @@ public final class ConversionUtils {
      * A {@code null} input, and a value that converts to {@code null}, are both reported as
      * {@code null}; callers that must distinguish the two should not use this helper.
      */
-    public static @Nullable Object tryConvert(
+    @SuppressWarnings("unchecked")
+    public static <T> @Nullable T tryConvert(
             ConversionService conversionService,
             @Nullable Object value,
-            Class<?> targetType
+            Class<T> targetType
     ) {
         if (value == null) {
             return null;
         }
         if (targetType.isAssignableFrom(value.getClass())) {
-            return value;
+            return (T) value;
         }
         try {
             return conversionService.convert(value, targetType);

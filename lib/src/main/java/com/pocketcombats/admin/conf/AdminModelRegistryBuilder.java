@@ -7,6 +7,7 @@ import com.pocketcombats.admin.core.AdminModelListField;
 import com.pocketcombats.admin.core.AdminModelRegistry;
 import com.pocketcombats.admin.core.AdminModelRegistryImpl;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.RegisteredEntityDetails;
 import com.pocketcombats.admin.core.action.AdminModelAction;
 import com.pocketcombats.admin.core.filter.AdminModelFilter;
@@ -47,6 +48,7 @@ import java.util.stream.Collectors;
     private final EntityManager em;
     private final AutowireCapableBeanFactory beanFactory;
     private final ConversionService conversionService;
+    private final EntityIdConverter idConverter;
     private final SpelExpressionContextFactory spelExpressionContextFactory;
     private final AdminModelLinkFactory linksFactory;
     private final ActionsFactory actionsFactory;
@@ -58,6 +60,7 @@ import java.util.stream.Collectors;
             EntityManager em,
             AutowireCapableBeanFactory beanFactory,
             ConversionService conversionService,
+            EntityIdConverter idConverter,
             SpelExpressionContextFactory spelExpressionContextFactory,
             AdminModelLinkFactory linksFactory,
             ActionsFactory actionsFactory,
@@ -67,6 +70,7 @@ import java.util.stream.Collectors;
         this.em = em;
         this.beanFactory = beanFactory;
         this.conversionService = conversionService;
+        this.idConverter = idConverter;
         this.spelExpressionContextFactory = spelExpressionContextFactory;
         this.linksFactory = linksFactory;
         this.actionsFactory = actionsFactory;
@@ -179,7 +183,7 @@ import java.util.stream.Collectors;
                 : modelAnnotation.label();
 
         FieldFactory fieldFactory = new FieldFactory(
-                em, conversionService, spelExpressionContextFactory,
+                em, conversionService, idConverter, spelExpressionContextFactory,
                 maxPreloadedOptions, maxCountedOptions, searchFactoriesByEntity,
                 modelName, modelAnnotation, targetClass, entity, adminModelBean
         );

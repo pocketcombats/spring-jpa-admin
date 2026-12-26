@@ -1,6 +1,7 @@
 package com.pocketcombats.admin.conf;
 
 import com.pocketcombats.admin.AdminModel;
+import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.formatter.SpelExpressionContextFactory;
 import com.pocketcombats.admin.core.search.SearchPredicateFactory;
 import com.pocketcombats.admin.test.TestModels;
@@ -65,6 +66,7 @@ final class TestFieldFactory {
         return new FieldFactory(
                 em,
                 conversionService,
+                new EntityIdConverter(em, conversionService),
                 new SpelExpressionContextFactory(),
                 maxPreloadedOptions,
                 maxCountedOptions,
