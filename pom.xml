@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.0</version>
+        <version>4.2.1</version>
     </parent>
 
     <groupId>com.pocketcombats.spring-jpa-admin</groupId>
@@ -30,8 +30,8 @@
         <java.version>17</java.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <tomcat.version>11.0.24</tomcat.version>
-        <nullaway.version>0.13.8</nullaway.version>
+        <tomcat.version>11.0.30</tomcat.version>
+        <nullaway.version>0.14.4</nullaway.version>
     </properties>
 
     <modules>
@@ -50,7 +50,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-source-plugin</artifactId>
-                        <version>3.4.0</version>
+                        <version>3.5.0</version>
                         <executions>
                             <execution>
                                 <id>attach-sources</id>
@@ -90,7 +90,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-site-plugin</artifactId>
-                        <version>3.21.0</version>
+                        <version>3.22.0</version>
                     </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
@@ -106,7 +106,7 @@
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.7.0</version>
+                        <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
@@ -128,7 +128,7 @@
                     <plugin>
                         <groupId>org.owasp</groupId>
                         <artifactId>dependency-check-maven</artifactId>
-                        <version>12.2.2</version>
+                        <version>13.1.0</version>
                         <configuration>
                             <failBuildOnCVSS>8</failBuildOnCVSS>
                             <skipProvidedScope>true</skipProvidedScope>
@@ -189,6 +189,10 @@
                                 <requireMavenVersion>
                                     <version>3.9.4</version>
                                 </requireMavenVersion>
+                                <requireJavaVersion>
+                                    <version>[17.0.19,18),[21.0.8,)</version>
+                                    <message>NullAway JSpecify mode requires JDK 17.0.19+, 21.0.8+ or 22+ (-XDaddTypeAnnotationsToSymbol support).</message>
+                                </requireJavaVersion>
                             </rules>
                         </configuration>
                         <goals>
@@ -200,7 +204,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.15.0</version>
+                <version>3.16.0</version>
                 <configuration>
                     <compilerArgs>
                         <arg>-XDcompilePolicy=simple</arg>
