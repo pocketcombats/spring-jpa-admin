@@ -21,6 +21,7 @@ import jakarta.persistence.metamodel.SingularAttribute;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.util.StringUtils;
 import org.springframework.validation.BindingResult;
 
 import java.util.ArrayList;
@@ -42,6 +43,9 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
     private static final String ATTR_TRUNCATED = "_truncated";
     private static final String ATTR_SHOWN_COUNT = "_shownCount";
     private static final String ATTR_TOTAL_APPROX = "_totalApprox";
+    // Name of the target's primary admin model, so the widget can link to the target. Absent when the
+    // target entity is not registered with the admin site.
+    private static final String ATTR_TARGET_MODEL = "_targetModel";
 
     private final EntityManager em;
     private final EntityIdConverter idConverter;
@@ -56,6 +60,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
     private final int maxPreloadedOptions;
     private final int maxCountedOptions;
     private final EntityOptionMapper optionMapper;
+    private final @Nullable String targetModelName;
     // Search factory of the target's primary searchable admin model; null when the target is not a
     // searchable admin model (then queries fall back to id-only matching and the field never renders
     // as an autocomplete).
@@ -83,6 +88,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
             AdminModelPropertyReader reader,
             @Nullable AdminModelPropertyWriter writer,
             EntityOptionMapper optionMapper,
+            @Nullable String targetModelName,
             @Nullable SearchPredicateFactory search
     ) {
         super(attribute.getName(), reader, writer);
@@ -94,6 +100,7 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
         this.maxPreloadedOptions = maxPreloadedOptions;
         this.maxCountedOptions = maxCountedOptions;
         this.optionMapper = optionMapper;
+        this.targetModelName = targetModelName;
         this.search = search;
 
         IdentifiableType<?> targetType = (IdentifiableType<?>) this.attribute.getType();
@@ -138,6 +145,14 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
      */
     @Override
     public Map<String, Object> getModelAttributes(Object instance, boolean readonly) {
+        Map<String, Object> attributes = new HashMap<>(modeAttributes(instance, readonly));
+        if (targetModelName != null) {
+            attributes.put(ATTR_TARGET_MODEL, targetModelName);
+        }
+        return attributes;
+    }
+
+    private Map<String, Object> modeAttributes(Object instance, boolean readonly) {
         if (readonly) {
             return currentSelectionAttributes(instance);
         }
@@ -260,14 +275,17 @@ public class ToOneFormFieldAccessor extends AbstractFormFieldValueAccessor
 
     /**
      * Label of the already-read relation value. Falls back to {@code #<id>} when the relation can't
-     * (or shouldn't) be formatted, so the widget always shows that a relation is set — never a
-     * blank field over a non-empty hidden id.
+     * (or shouldn't) be formatted, or formats to nothing, so the widget always shows that a relation
+     * is set — never a blank field (or an empty link) over a non-empty hidden id.
      */
     private String currentSelectionLabel(Object currentValue) {
         if (em.contains(currentValue)
                 || em.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(currentValue)) {
             try {
-                return optionMapper.label(currentValue);
+                String label = optionMapper.label(currentValue);
+                if (StringUtils.hasText(label)) {
+                    return label;
+                }
             } catch (EntityNotFoundException e) {
                 // Dangling reference: the relation points at a row that no longer exists. The raw id
                 // is the best label available, and the form must render so the admin can repair the

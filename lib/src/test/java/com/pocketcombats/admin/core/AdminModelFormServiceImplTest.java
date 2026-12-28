@@ -541,6 +541,7 @@ class AdminModelFormServiceImplTest {
                 TestFields.reader(TestPost.class, "category"),
                 TestFields.writer(TestPost.class, "category"),
                 new EntityOptionMapper(idConverter, new ToStringValueFormatter()),
+                null,
                 null
         );
     }

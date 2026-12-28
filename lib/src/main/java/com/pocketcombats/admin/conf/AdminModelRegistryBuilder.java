@@ -19,6 +19,7 @@ import com.pocketcombats.admin.core.search.SearchPredicateFactoryResolver;
 import com.pocketcombats.admin.core.uniqueness.AdminUniqueConstraint;
 import com.pocketcombats.admin.core.uniqueness.CompositeAdminUniqueConstraint;
 import com.pocketcombats.admin.util.AdminStringUtils;
+import com.pocketcombats.admin.util.ModelNameUtils;
 import com.pocketcombats.admin.util.PackageAnnotationFinder;
 import jakarta.annotation.Priority;
 import jakarta.persistence.Entity;
@@ -165,7 +166,7 @@ import java.util.stream.Collectors;
      */
     private AdminRegisteredModel constructAdminModel(
             AdminModelDescriptor descriptor,
-            Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity
+            Map<Class<?>, RelationTarget> relationTargets
     ) {
         long timeStart = System.nanoTime();
         String modelName = descriptor.modelName();
@@ -184,7 +185,7 @@ import java.util.stream.Collectors;
 
         FieldFactory fieldFactory = new FieldFactory(
                 em, conversionService, idConverter, spelExpressionContextFactory,
-                maxPreloadedOptions, maxCountedOptions, searchFactoriesByEntity,
+                maxPreloadedOptions, maxCountedOptions, relationTargets,
                 modelName, modelAnnotation, targetClass, entity, adminModelBean
         );
         List<AdminModelListField> listFields = createListFields(
@@ -469,7 +470,7 @@ import java.util.stream.Collectors;
     }
 
     public AdminModelRegistry build() {
-        Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity = resolvePrimarySearchFactories();
+        Map<Class<?>, RelationTarget> relationTargets = resolveRelationTargets();
         // Sorted by PackageInfo (priority, then package name), then grouped by category label:
         // distinct packages sharing a label (or none) merge into one entry, in that sorted order.
         Map<String, List<AdminRegisteredModel>> models = descriptors.values().stream()
@@ -483,28 +484,34 @@ import java.util.stream.Collectors;
                         descriptor -> descriptor.packageInfo().label(),
                         LinkedHashMap::new,
                         Collectors.mapping(
-                                descriptor -> constructAdminModel(descriptor, searchFactoriesByEntity),
+                                descriptor -> constructAdminModel(descriptor, relationTargets),
                                 Collectors.toList())
                 ));
         return new AdminModelRegistryImpl(models);
     }
 
     /**
-     * One search factory per entity class, taken from its primary searchable registration.
+     * Relation targets by entity class (see {@link RelationTarget}).
      */
-    private Map<Class<?>, SearchPredicateFactory> resolvePrimarySearchFactories() {
-        Map<Class<?>, SearchPredicateFactory> factories = new HashMap<>();
-        descriptors.values().stream()
-                .sorted(Comparator.comparing((AdminModelDescriptor d) ->
-                                !d.modelName().equals(d.targetClass().getSimpleName()))
-                        .thenComparing(AdminModelDescriptor::modelName))
-                .forEach(descriptor -> {
-                    SearchPredicateFactory factory = descriptor.searchPredicateFactory();
-                    if (factory != null) {
-                        factories.putIfAbsent(descriptor.targetClass(), factory);
-                    }
-                });
-        return factories;
+    private Map<Class<?>, RelationTarget> resolveRelationTargets() {
+        return descriptors.values().stream()
+                .collect(Collectors.groupingBy(AdminModelDescriptor::targetClass))
+                .entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        entry -> toRelationTarget(entry.getKey(), entry.getValue())));
+    }
+
+    private static RelationTarget toRelationTarget(Class<?> entityClass, List<AdminModelDescriptor> registrations) {
+        List<AdminModelDescriptor> sortedDescriptors = registrations.stream()
+                .sorted(Comparator.comparing(AdminModelDescriptor::modelName, ModelNameUtils.primaryFirst(entityClass)))
+                .toList();
+        SearchPredicateFactory search = sortedDescriptors.stream()
+                .map(AdminModelDescriptor::searchPredicateFactory)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        return new RelationTarget(sortedDescriptors.get(0).modelName(), search);
     }
 
     private record AdminModelDescriptor(

@@ -3,7 +3,6 @@ package com.pocketcombats.admin.conf;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.formatter.SpelExpressionContextFactory;
-import com.pocketcombats.admin.core.search.SearchPredicateFactory;
 import com.pocketcombats.admin.test.TestModels;
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +23,7 @@ final class TestFieldFactory {
     private ConversionService conversionService = new DefaultConversionService();
     private int maxPreloadedOptions = 100;
     private int maxCountedOptions = 1000;
-    private Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity = Map.of();
+    private Map<Class<?>, RelationTarget> relationTargets = Map.of();
     private AdminModel modelAnnotation = TestModels.adminModelDefaults();
     private @Nullable AdminModelBean adminModelBean;
 
@@ -47,8 +46,8 @@ final class TestFieldFactory {
         return this;
     }
 
-    TestFieldFactory searchFactories(Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity) {
-        this.searchFactoriesByEntity = searchFactoriesByEntity;
+    TestFieldFactory relationTargets(Map<Class<?>, RelationTarget> relationTargets) {
+        this.relationTargets = relationTargets;
         return this;
     }
 
@@ -70,7 +69,7 @@ final class TestFieldFactory {
                 new SpelExpressionContextFactory(),
                 maxPreloadedOptions,
                 maxCountedOptions,
-                searchFactoriesByEntity,
+                relationTargets,
                 entityClass.getSimpleName(),
                 modelAnnotation,
                 entityClass,

@@ -68,7 +68,7 @@ class ToOneFormFieldAccessorTest {
             int threshold,
             int maxCountedOptions
     ) {
-        return accessor(optional, autocompleteCapable, threshold, maxCountedOptions, null);
+        return accessor(optional, autocompleteCapable, threshold, maxCountedOptions, null, null);
     }
 
     private ToOneFormFieldAccessor accessor(
@@ -76,6 +76,7 @@ class ToOneFormFieldAccessorTest {
             boolean autocompleteCapable,
             int threshold,
             int maxCountedOptions,
+            @Nullable String targetModelName,
             @Nullable SearchPredicateFactory search
     ) {
         return new ToOneFormFieldAccessor(
@@ -89,6 +90,7 @@ class ToOneFormFieldAccessorTest {
                 TestFields.reader(TestPost.class, "category"),
                 TestFields.writer(TestPost.class, "category"),
                 optionMapper(),
+                targetModelName,
                 search
         );
     }
@@ -106,6 +108,7 @@ class ToOneFormFieldAccessorTest {
                 TestFields.reader(TestPost.class, "category"),
                 TestFields.writer(TestPost.class, "category"),
                 optionMapper(),
+                null,
                 null
         ) {
             @Override
@@ -506,7 +509,7 @@ class ToOneFormFieldAccessorTest {
                 Optional.of(cb.like(from.get("name"), "%" + query + "%"));
 
         AdminSelectOptionsResponse response =
-                accessor(true, true, THRESHOLD, MAX_COUNTED, search).collectOptions("Category 1", 1, 20);
+                accessor(true, true, THRESHOLD, MAX_COUNTED, null, search).collectOptions("Category 1", 1, 20);
 
         assertEquals(List.of(new AdminSelectOption("1", "Category 1")), response.results());
     }

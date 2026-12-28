@@ -160,7 +160,8 @@ class FieldFactoryTest {
     // "category" is the field used throughout; TestCategory is always treated as a registered,
     // searchable admin model so these tests isolate the threshold/template/id behavior under test.
     private AdminModelField formField(Class<?> modelHolder, int globalMaxPreloadedOptions) {
-        return formField(modelHolder, globalMaxPreloadedOptions, TestPost.class, "category", Map.of(TestCategory.class, SEARCHABLE));
+        return formField(modelHolder, globalMaxPreloadedOptions, TestPost.class, "category",
+                Map.of(TestCategory.class, new RelationTarget("TestCategory", SEARCHABLE)));
     }
 
     private AdminModelField formField(
@@ -177,12 +178,12 @@ class FieldFactoryTest {
             int globalMaxPreloadedOptions,
             Class<?> entityClass,
             String fieldName,
-            Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity
+            Map<Class<?>, RelationTarget> relationTargets
     ) {
         return TestFieldFactory.forEntity(em, entityClass)
                 .conversionService(conversionService())
                 .maxPreloadedOptions(globalMaxPreloadedOptions)
-                .searchFactories(searchFactoriesByEntity)
+                .relationTargets(relationTargets)
                 .modelAnnotation(modelHolder.getAnnotation(AdminModel.class))
                 .build()
                 .constructFormField(fieldName);

@@ -73,10 +73,9 @@ public class FieldFactory {
     private final SpelExpressionContextFactory spelExpressionContextFactory;
     private final int maxPreloadedOptions;
     private final int maxCountedOptions;
-    // Target entity class -> the search factory of its primary searchable admin model. Membership
-    // decides autocomplete capability; the value is baked into the to-one accessor so option
-    // collection needs no request-time registry lookup.
-    private final Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity;
+    // Keyed by target entity class, baked into to-one accessors so neither option collection
+    // nor rendering needs a request-time registry lookup. A search factory makes the field autocomplete-capable.
+    private final Map<Class<?>, RelationTarget> relationTargets;
 
     private final String modelName;
     private final EntityType<?> entity;
@@ -94,7 +93,7 @@ public class FieldFactory {
             SpelExpressionContextFactory spelExpressionContextFactory,
             int maxPreloadedOptions,
             int maxCountedOptions,
-            Map<Class<?>, SearchPredicateFactory> searchFactoriesByEntity,
+            Map<Class<?>, RelationTarget> relationTargets,
             String modelName,
             AdminModel modelAnnotation,
             Class<?> targetClass,
@@ -107,7 +106,7 @@ public class FieldFactory {
         this.spelExpressionContextFactory = spelExpressionContextFactory;
         this.maxPreloadedOptions = maxPreloadedOptions;
         this.maxCountedOptions = maxCountedOptions;
-        this.searchFactoriesByEntity = searchFactoriesByEntity;
+        this.relationTargets = relationTargets;
 
         this.modelName = modelName;
         this.entity = entity;
@@ -684,8 +683,10 @@ public class FieldFactory {
                     reader, writer
             );
         } else {
+            RelationTarget target = relationTargets.get(attribute.getJavaType());
+            SearchPredicateFactory search = target == null ? null : target.search();
             boolean autocompleteCapable = (fieldConfig == null || !StringUtils.hasText(fieldConfig.template()))
-                    && searchFactoriesByEntity.containsKey(attribute.getJavaType());
+                    && search != null;
             return new ToOneFormFieldAccessor(
                     em, idConverter,
                     (SingularAttribute<?, ?>) attribute,
@@ -695,7 +696,8 @@ public class FieldFactory {
                     maxCountedOptions,
                     reader, writer,
                     createOptionMapper(name),
-                    searchFactoriesByEntity.get(attribute.getJavaType())
+                    target == null ? null : target.modelName(),
+                    search
             );
         }
     }

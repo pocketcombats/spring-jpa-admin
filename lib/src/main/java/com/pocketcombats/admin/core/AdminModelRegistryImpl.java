@@ -1,5 +1,6 @@
 package com.pocketcombats.admin.core;
 
+import com.pocketcombats.admin.util.ModelNameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,29 +35,20 @@ public class AdminModelRegistryImpl implements AdminModelRegistry {
                 ));
         this.modelsByEntityClass = allModels.stream()
                 .collect(Collectors.groupingBy(model -> model.entityDetails().entityClass()));
-        for (Map.Entry<Class<?>, List<AdminRegisteredModel>> entry : modelsByEntityClass.entrySet()) {
-            List<AdminRegisteredModel> registrations = entry.getValue();
+        modelsByEntityClass.replaceAll((entityClass, registrations) ->
+                registrations.stream()
+                        .sorted(Comparator.comparing(AdminRegisteredModel::modelName, ModelNameUtils.primaryFirst(entityClass)))
+                        .toList()
+        );
+        modelsByEntityClass.forEach((entityClass, registrations) -> {
             if (registrations.size() > 1) {
-                registrations.sort(primaryOrder(entry.getKey()));
                 LOG.warn(
-                        "Entity {} is registered as admin models {}; lookups by entity class resolve to \"{}\"",
-                        entry.getKey().getName(),
-                        registrations.stream()
-                                .map(model -> "\"" + model.modelName() + "\"")
-                                .collect(Collectors.joining(", ")),
-                        registrations.get(0).modelName()
+                        "Entity {} is registered as admin models {}; lookups by entity class resolve to the first one",
+                        entityClass.getName(),
+                        registrations.stream().map(AdminRegisteredModel::modelName).toList()
                 );
             }
-        }
-        modelsByEntityClass.replaceAll((entityClass, registrations) -> List.copyOf(registrations));
-    }
-
-    // Deterministic primary order regardless of scan/registration order: the default-named
-    // registration (entity's simple class name) first, then custom names lexicographically.
-    private static Comparator<AdminRegisteredModel> primaryOrder(Class<?> entityClass) {
-        String defaultName = entityClass.getSimpleName();
-        return Comparator.comparing((AdminRegisteredModel model) -> !model.modelName().equals(defaultName))
-                .thenComparing(AdminRegisteredModel::modelName);
+        });
     }
 
     @Override

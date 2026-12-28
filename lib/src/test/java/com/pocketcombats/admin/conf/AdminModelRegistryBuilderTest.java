@@ -93,6 +93,20 @@ class AdminModelRegistryBuilderTest {
         );
     }
 
+    @Test
+    void toOneTargetIsNamedAfterItsPrimaryRegistration() throws UnknownModelException {
+        AdminModelRegistry registry = builder()
+                .addModel(OrderIndependentPostModel.class)
+                .addModel(SearchableAuxCategoryModel.class)
+                .addModel(PlainCategoryModel.class)
+                .build();
+
+        Map<String, ?> attributes = categoryField(registry).valueAccessor().getModelAttributes(new TestPost(1L), true);
+
+        assertEquals("TestCategory", attributes.get("_targetModel"),
+                "the default-named registration is the primary, whichever registration is searchable");
+    }
+
     private static AdminModelField categoryField(AdminModelRegistry registry) throws UnknownModelException {
         return registry.resolve("TestPost").fieldsets().stream()
                 .flatMap(fieldset -> fieldset.fields().stream())
