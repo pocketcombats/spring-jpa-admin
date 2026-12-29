@@ -835,6 +835,9 @@ To use the authentication plugin, add the following dependency:
 runtimeOnly("com.pocketcombats.spring-jpa-admin.plugin:auth")
 ```
 
+The plugin's entities are registered automatically; if your application declares its own `@EntityScan`,
+add `com.pocketcombats.admin.plugin.auth.persistence` to the scanned packages.
+
 ### Configuration
 The authentication plugin can be configured using properties in your `application.yaml` file:
 
