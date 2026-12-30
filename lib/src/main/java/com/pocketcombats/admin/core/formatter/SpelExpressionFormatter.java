@@ -1,26 +1,39 @@
 package com.pocketcombats.admin.core.formatter;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.expression.Expression;
 import org.springframework.expression.ParseException;
+import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
+
+import java.util.Map;
 
 public class SpelExpressionFormatter implements ValueFormatter {
 
     private final SpelExpressionContextFactory contextFactory;
-    private final Expression expression;
+    private final SpelExpression expression;
 
     public SpelExpressionFormatter(
             SpelExpressionContextFactory contextFactory,
             String spelExpression
     ) throws ParseException {
         this.contextFactory = contextFactory;
-        this.expression = new SpelExpressionParser().parseExpression(spelExpression);
+        this.expression = new SpelExpressionParser().parseRaw(spelExpression);
     }
 
     @Override
     public @Nullable String format(@Nullable Object entity) {
-        Object value = expression.getValue(contextFactory.createContext(), entity);
+        return format(entity, Map.of());
+    }
+
+    /**
+     * Formats {@code root} with additional {@code #variables}.
+     * A variable hides a registered function of the same name.
+     */
+    public @Nullable String format(@Nullable Object root, Map<String, ?> variables) {
+        StandardEvaluationContext context = contextFactory.createContext();
+        variables.forEach(context::setVariable);
+        Object value = expression.getValue(context, root);
         if (value == null) {
             return null;
         } else {

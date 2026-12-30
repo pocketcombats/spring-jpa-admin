@@ -44,7 +44,6 @@ public class JpaAdminAuthAutoConfiguration implements ApplicationListener<Contex
     private final int passwordStrength;
     private final boolean createDefaultAdmin;
 
-
     public JpaAdminAuthAutoConfiguration(
             EntityManager em,
             JpaAdminAuthProperties properties

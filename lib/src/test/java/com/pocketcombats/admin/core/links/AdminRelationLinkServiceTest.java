@@ -5,6 +5,8 @@ import com.pocketcombats.admin.core.AdminModelListField;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
 import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
+import com.pocketcombats.admin.core.formatter.SpelExpressionContextFactory;
+import com.pocketcombats.admin.core.formatter.SpelExpressionFormatter;
 import com.pocketcombats.admin.data.form.AdminRelationLink;
 import com.pocketcombats.admin.data.form.AdminRelationPreview;
 import com.pocketcombats.admin.data.list.EntityRelation;
@@ -16,6 +18,7 @@ import com.pocketcombats.admin.test.TestCategory;
 import com.pocketcombats.admin.test.TestModels;
 import com.pocketcombats.admin.test.TestPost;
 import jakarta.persistence.EntityManager;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -125,12 +128,36 @@ class AdminRelationLinkServiceTest {
         assertEquals(List.of(new AdminRelationPreview("10", "10")), links.get(0).entities());
     }
 
+    @Test
+    void relationPreviewRepresentationSeesTargetModelAsVariable() {
+        JpaTestUtils.inTransaction(
+                jpa.emf(),
+                txEm -> txEm.persist(new TestPost(10L, txEm.getReference(TestCategory.class, 1L), "First"))
+        );
+        AdminRegisteredModel categoryModel = categoryModel(
+                List.of(TestModels.categoryNameField()),
+                List.of(postsLink(5, "#model.modelName + ': ' + title"))
+        );
+        AdminRelationLinkService service = service(categoryModel, postsModel());
+
+        List<AdminRelationLink> links = service.collectRelationLinks(categoryModel, category());
+
+        assertEquals(List.of(new AdminRelationPreview("10", "posts: First")), links.get(0).entities());
+    }
+
     private TestCategory category() {
         return em.find(TestCategory.class, 1L);
     }
 
     private AdminModelLink postsLink(int preview) {
-        return new AdminModelLink(null, TestPost.class, new LinkPredicateFactory(em, "category"), preview, null, null, null);
+        return postsLink(preview, null);
+    }
+
+    private AdminModelLink postsLink(int preview, @Nullable String representation) {
+        SpelExpressionFormatter formatter = representation == null
+                ? null
+                : new SpelExpressionFormatter(new SpelExpressionContextFactory(), representation);
+        return new AdminModelLink(null, TestPost.class, new LinkPredicateFactory(em, "category"), preview, formatter, null, null);
     }
 
     private AdminRegisteredModel categoryModel(List<AdminModelListField> listFields, List<AdminModelLink> links) {

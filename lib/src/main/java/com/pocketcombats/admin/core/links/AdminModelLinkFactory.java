@@ -4,7 +4,6 @@ import com.pocketcombats.admin.AdminLink;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.formatter.SpelExpressionContextFactory;
 import com.pocketcombats.admin.core.formatter.SpelExpressionFormatter;
-import com.pocketcombats.admin.core.formatter.ValueFormatter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.metamodel.EntityType;
@@ -50,7 +49,7 @@ public class AdminModelLinkFactory {
             );
         }
         EntityType<?> targetEntity = em.getMetamodel().entity(linkAnnotation.target());
-        ValueFormatter formatter;
+        SpelExpressionFormatter formatter;
         if (linkAnnotation.representation().isEmpty()) {
             formatter = null;
         } else {

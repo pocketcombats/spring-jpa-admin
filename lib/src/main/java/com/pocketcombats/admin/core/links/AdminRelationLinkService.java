@@ -5,7 +5,7 @@ import com.pocketcombats.admin.core.AdminModelRegistry;
 import com.pocketcombats.admin.core.AdminRegisteredModel;
 import com.pocketcombats.admin.core.EntityIdConverter;
 import com.pocketcombats.admin.core.UnknownModelException;
-import com.pocketcombats.admin.core.formatter.ValueFormatter;
+import com.pocketcombats.admin.core.formatter.SpelExpressionFormatter;
 import com.pocketcombats.admin.core.permission.AdminPermissionService;
 import com.pocketcombats.admin.data.form.AdminRelationLink;
 import com.pocketcombats.admin.data.form.AdminRelationPreview;
@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public class AdminRelationLinkService {
@@ -107,14 +108,12 @@ public class AdminRelationLinkService {
     private AdminRelationPreview createPreview(
             AdminRegisteredModel model,
             Object entity,
-            @Nullable ValueFormatter formatter
+            @Nullable SpelExpressionFormatter formatter
     ) {
-        if (formatter != null) {
-            return new AdminRelationPreview(idConverter.stringId(entity), formatter.format(entity));
-        } else {
-            Object representation = mapper.entityRepresentation(model, entity);
-            return new AdminRelationPreview(idConverter.stringId(entity), Objects.toString(representation, null));
-        }
+        String representation = formatter != null
+                ? formatter.format(entity, Map.of(AdminModelLink.MODEL_VARIABLE, model))
+                : Objects.toString(mapper.entityRepresentation(model, entity), null);
+        return new AdminRelationPreview(idConverter.stringId(entity), representation);
     }
 
     @Transactional(readOnly = true)
