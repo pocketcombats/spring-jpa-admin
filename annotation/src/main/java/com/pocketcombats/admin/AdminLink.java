@@ -16,7 +16,7 @@ public @interface AdminLink {
 
     /**
      * Target entity.
-     * Must be a registered model admin.
+     * Must be a registered admin model, otherwise the link is not shown.
      */
     Class<?> target();
 
@@ -31,7 +31,7 @@ public @interface AdminLink {
     int preview() default 0;
 
     /**
-     * Representation formatter to for this relation in {@code SpEL} format.
+     * Representation formatter for this relation in {@code SpEL} format, with the target entity as the root object.
      * If representation is not set, first entry from the {@code listFields} of the target model will be used.
      */
     String representation() default "";

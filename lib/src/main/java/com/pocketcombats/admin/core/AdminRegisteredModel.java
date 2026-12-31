@@ -18,88 +18,45 @@ import java.util.Optional;
  * This record encapsulates all the configuration and metadata for an admin model,
  * including its entity details, fields, actions, permissions, and more. It is created
  * during application startup by processing classes annotated with {@link com.pocketcombats.admin.AdminModel}.
+ *
+ * @param modelName              unique name of the model, used for identification in URLs and API calls
+ * @param adminModel             instance of the class annotated with {@link com.pocketcombats.admin.AdminModel},
+ *                               or null if the annotation is placed directly on the entity
+ * @param priority               priority of the model, used for ordering in the UI;
+ *                               higher priority models appear before lower priority models
+ * @param label                  display label for the model, shown in the UI
+ * @param entityDetails          details about the entity class associated with this model
+ * @param insertable             whether new entities of this model can be created
+ * @param updatable              whether existing entities of this model can be updated
+ * @param pageSize               number of entities to display per page in the list view
+ * @param listFields             fields to display in the list view
+ * @param defaultOrder           default order for the list view, or null if no default order is specified
+ * @param searchPredicateFactory factory for creating search predicates, or null if search is not supported
+ * @param filters                filters available for this model list view
+ * @param fieldsets              fieldsets for the form view, grouping fields into logical sections
+ * @param links                  links to other models
+ * @param actions                actions that can be performed on entities of this model
+ * @param uniqueConstraints      unique constraints for this model, used for validation on admin site side
+ * @param permissions            permissions required for different actions on this model;
+ *                               defines who can view, edit, or create entities of this model
  */
 public record AdminRegisteredModel(
-        /**
-         * The unique name of the model, used for identification in URLs and API calls.
-         */
         String modelName,
-
-        /**
-         * The priority of the model, used for ordering in the UI.
-         * Higher priority models appear before lower priority models.
-         */
+        @Nullable Object adminModel,
         int priority,
-
-        /**
-         * The display label for the model, shown in the UI.
-         */
         String label,
-
-        /**
-         * Details about the entity class associated with this model.
-         */
         RegisteredEntityDetails entityDetails,
-
-        /**
-         * Whether new entities of this model can be created.
-         */
         boolean insertable,
-
-        /**
-         * Whether existing entities of this model can be updated.
-         */
         boolean updatable,
-
-        /**
-         * The number of entities to display per page in the list view.
-         */
         int pageSize,
-
-        /**
-         * The fields to display in the list view.
-         */
         List<AdminModelListField> listFields,
-
-        /**
-         * The default order for the list view, or null if no default order is specified.
-         */
         @Nullable String defaultOrder,
-
-        /**
-         * The factory for creating search predicates, or null if search is not supported.
-         */
         @Nullable SearchPredicateFactory searchPredicateFactory,
-
-        /**
-         * Filters available for this model list view.
-         */
         List<AdminModelFilter> filters,
-
-        /**
-         * Fieldsets for the form view, grouping fields into logical sections.
-         */
         List<AdminModelFieldset> fieldsets,
-
-        /**
-         * Links to other models.
-         */
         List<AdminModelLink> links,
-
-        /**
-         * Actions that can be performed on entities of this model.
-         */
         Map<String, AdminModelAction> actions,
-
-        /**
-         * Unique constraints for this model, used for validation on admin site side.
-         */
         List<AdminUniqueConstraint> uniqueConstraints,
-
-        /**
-         * Permissions required for different actions on this model.
-         * This defines who can view, edit, or create entities of this model.
-         */
         AdminModelPermissions permissions
 ) {
 

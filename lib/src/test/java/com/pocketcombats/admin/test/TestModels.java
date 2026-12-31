@@ -54,6 +54,7 @@ public final class TestModels {
         private final String name;
         private final Class<?> entityClass;
 
+        private @Nullable Object adminModel;
         private String label;
         private @Nullable IdentifiableType<?> entityType;
         private boolean insertable = true;
@@ -69,6 +70,11 @@ public final class TestModels {
             this.name = name;
             this.entityClass = entityClass;
             this.label = name;
+        }
+
+        public Builder adminModel(Object adminModel) {
+            this.adminModel = adminModel;
+            return this;
         }
 
         public Builder label(String label) {
@@ -126,6 +132,7 @@ public final class TestModels {
         public AdminRegisteredModel build() {
             return new AdminRegisteredModel(
                     name,
+                    adminModel,
                     0,
                     label,
                     new RegisteredEntityDetails(

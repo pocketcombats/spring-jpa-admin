@@ -1,5 +1,6 @@
 package com.pocketcombats.admin.conf;
 
+import com.pocketcombats.admin.AdminLink;
 import com.pocketcombats.admin.AdminModel;
 import com.pocketcombats.admin.core.AdminModelField;
 import com.pocketcombats.admin.core.AdminModelRegistry;
@@ -14,7 +15,10 @@ import com.pocketcombats.admin.test.JpaTestHarness;
 import com.pocketcombats.admin.test.JpaTestUtils;
 import com.pocketcombats.admin.test.TestCategory;
 import com.pocketcombats.admin.test.TestPost;
+import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -28,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AdminModelRegistryBuilderTest {
 
     @RegisterExtension
-    static JpaTestHarness jpa = JpaTestHarness.withDefaultEntities();
+    static JpaTestHarness jpa = JpaTestHarness.withEntities(TestCategory.class, TestPost.class, Note.class);
 
     @Test
     void duplicateModelNameErrorNamesBothClasses() {
@@ -125,6 +129,46 @@ class AdminModelRegistryBuilderTest {
         assertTrue(ex.getMessage().contains("TestPost"), ex.getMessage());
     }
 
+    @Test
+    void linkToUnregisteredEntityIsTolerated() {
+        // The link uses #model, so the check must cope with a target that has no registration at all.
+        AdminModelRegistryBuilder builder = builder().addModel(PostWithModelLinkModel.class);
+
+        assertDoesNotThrow(builder::build);
+    }
+
+    @Test
+    void linkUsingModelIsRejectedWhenTargetHasNoAdminModelInstance() {
+        AdminModelRegistryBuilder builder = builder()
+                .addModel(PostWithModelLinkModel.class)
+                .addModel(Note.class);
+
+        AdminConfigurationException ex = assertThrows(AdminConfigurationException.class, builder::build);
+        String message = ex.getMessage();
+
+        assertTrue(message.contains("TestPost"), message);
+        assertTrue(message.contains(Note.class.getName()), message);
+        assertTrue(message.contains("#model"), message);
+    }
+
+    @Test
+    void linkUsingModelIsAcceptedWhenTargetHasAdminModelInstance() {
+        AdminModelRegistryBuilder builder = builder()
+                .addModel(PostWithModelLinkModel.class)
+                .addModel(ExternalNoteModel.class);
+
+        assertDoesNotThrow(builder::build);
+    }
+
+    @Test
+    void linkNotUsingModelIsAcceptedWhenTargetHasNoAdminModelInstance() {
+        AdminModelRegistryBuilder builder = builder()
+                .addModel(PostWithPlainLinkModel.class)
+                .addModel(Note.class);
+
+        assertDoesNotThrow(builder::build);
+    }
+
     private AdminModelRegistryBuilder builder() {
         return builder(100);
     }
@@ -180,5 +224,42 @@ class AdminModelRegistryBuilderTest {
     // A secondary (custom-named) registration that *is* searchable.
     @AdminModel(entity = TestCategory.class, name = "aux", searchFields = "name")
     static class SearchableAuxCategoryModel {
+    }
+
+    // Registered directly, the entity has no admin model instance; through ExternalNoteModel, it does.
+    @Entity
+    @AdminModel
+    static class Note {
+
+        @Id
+        private Long id;
+
+        @ManyToOne
+        private TestPost post;
+
+        private String body;
+    }
+
+    @AdminModel(entity = Note.class)
+    static class ExternalNoteModel {
+
+        public String plainText(Note note) {
+            return note.body;
+        }
+    }
+
+    // #model sits inside a function argument: detecting it means walking the whole expression tree.
+    @AdminModel(
+            entity = TestPost.class,
+            links = @AdminLink(target = Note.class, representation = "#abbreviate(#model.plainText(#root), 20)")
+    )
+    static class PostWithModelLinkModel {
+    }
+
+    @AdminModel(
+            entity = TestPost.class,
+            links = @AdminLink(target = Note.class, representation = "#abbreviate(body, 20)")
+    )
+    static class PostWithPlainLinkModel {
     }
 }

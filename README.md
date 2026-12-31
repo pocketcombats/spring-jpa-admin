@@ -584,7 +584,12 @@ To enable this, modify the `@AdminLink` annotation to include the `preview` attr
 ```
 Now, when we review the updated Edit Form, we can see previews for the latest user Posts:
 ![Edit Form with link previews](media/form-007.png)  
+Each preview shows the target's first list field, the first column of its list view. To show something else,
+set the link's `representation`: a SpEL expression evaluated against the related entity,
+as in [Field Representation](#field-representation).  
 These relation links and previews provide users with quick access to related content, making the admin interface more user-friendly and efficient.  
+
+A link whose target is not a registered admin model is left out of the form, and a warning is logged.
 
 ### Externalized Configuration
 There are situations where you may not want to apply admin annotations directly to your entities, or it may not be feasible to do so.
@@ -629,6 +634,19 @@ We need to make a slight modification to the method to accept the target entity 
         return StringUtils.abbreviate(post.getText(), 30);
     }
 ```
+
+#### Admin Model Methods in Link Representations
+The `representation` of a [relation link](#relation-links) is evaluated against the entity, so it cannot see
+a method we moved to the admin model. For that, `#model` is the admin model instance of the link's target,
+and `#root` is the entity being previewed:
+```java
+@AdminLink(
+        target = Post.class, mappedBy = "author", preview = 3, sortBy = "-postTime",
+        representation = "#model.getTextPreview(#root)"
+)
+```
+`#model` requires an externalized admin model: if the target's `@AdminModel` is placed directly on the entity,
+startup fails with a configuration error (under [asynchronous bootstrap](#asynchronous-bootstrap) it surfaces later).
 
 #### Custom Actions
 Admin models can declare custom bulk actions.
@@ -763,6 +781,9 @@ bootstrap it reads entity metadata while the context refreshes. Under
 `spring.jpa.bootstrap=async` (where the `EntityManagerFactory` is built on a background thread) it
 defers reading the JPA metamodel so it no longer forces that factory to finish during startup.  
 No admin-specific configuration is required.
+
+A configuration error in an admin model does not abort startup in this mode: it is logged once the application
+is ready, and admin pages fail with it until it is fixed.
 
 ## Kotlin
 Spring JPA Admin works with Kotlin-authored entities and admin models out of the box:

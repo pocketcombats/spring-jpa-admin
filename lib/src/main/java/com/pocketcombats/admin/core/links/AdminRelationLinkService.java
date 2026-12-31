@@ -62,7 +62,8 @@ public class AdminRelationLinkService {
     private @Nullable AdminRelationLink createRelationLink(Object entity, AdminModelLink modelLink) {
         AdminRegisteredModel targetModel = modelRegistry.findByEntityClass(modelLink.target()).orElse(null);
         if (targetModel == null) {
-            LOG.error("Class {} isn't a registered admin model", modelLink.target());
+            // AdminModelRegistryBuilder warns about this when it builds the registry, so not per render
+            LOG.debug("Skipping link to {}: it isn't a registered admin model", modelLink.target().getName());
             return null;
         }
         if (!permissionService.canView(targetModel)) {
@@ -111,9 +112,16 @@ public class AdminRelationLinkService {
             @Nullable SpelExpressionFormatter formatter
     ) {
         String representation = formatter != null
-                ? formatter.format(entity, Map.of(AdminModelLink.MODEL_VARIABLE, model))
+                ? formatter.format(entity, linkVariables(model))
                 : Objects.toString(mapper.entityRepresentation(model, entity), null);
         return new AdminRelationPreview(idConverter.stringId(entity), representation);
+    }
+
+    private static Map<String, ?> linkVariables(AdminRegisteredModel target) {
+        Object adminModel = target.adminModel();
+        return adminModel == null
+                ? Collections.emptyMap()
+                : Map.of(AdminModelLink.MODEL_VARIABLE, adminModel);
     }
 
     @Transactional(readOnly = true)

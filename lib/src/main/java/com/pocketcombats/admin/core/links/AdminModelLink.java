@@ -13,6 +13,13 @@ public record AdminModelLink(
         @Nullable LinkOrderFactory orderFactory
 ) {
 
-    // The SpEL variable holding the target's registered model in a link representation
+    // The SpEL variable holding the target's admin model instance in a link representation
     static final String MODEL_VARIABLE = "model";
+
+    /**
+     * Whether the representation refers to the target's admin model instance.
+     */
+    public boolean usesTargetAdminModel() {
+        return formatter != null && formatter.usesVariable(MODEL_VARIABLE);
+    }
 }

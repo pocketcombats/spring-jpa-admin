@@ -116,10 +116,7 @@ class AdminRelationLinkServiceTest {
 
     @Test
     void relationPreviewsFallBackToEntityIdWhenTargetHasNoListFields() {
-        JpaTestUtils.inTransaction(
-                jpa.emf(),
-                txEm -> txEm.persist(new TestPost(10L, txEm.getReference(TestCategory.class, 1L)))
-        );
+        persistPost(10L, null);
         AdminRegisteredModel categoryModel = categoryModel(List.of(TestModels.categoryNameField()), List.of(postsLink(5)));
         AdminRelationLinkService service = service(categoryModel, postsModel());
 
@@ -129,24 +126,45 @@ class AdminRelationLinkServiceTest {
     }
 
     @Test
-    void relationPreviewRepresentationSeesTargetModelAsVariable() {
-        JpaTestUtils.inTransaction(
-                jpa.emf(),
-                txEm -> txEm.persist(new TestPost(10L, txEm.getReference(TestCategory.class, 1L), "First"))
-        );
+    void relationPreviewRepresentationNeedsNoTargetAdminModel() {
+        persistPost(10L, "First");
         AdminRegisteredModel categoryModel = categoryModel(
                 List.of(TestModels.categoryNameField()),
-                List.of(postsLink(5, "#model.modelName + ': ' + title"))
+                List.of(postsLink(5, "title"))
         );
         AdminRelationLinkService service = service(categoryModel, postsModel());
 
         List<AdminRelationLink> links = service.collectRelationLinks(categoryModel, category());
 
-        assertEquals(List.of(new AdminRelationPreview("10", "posts: First")), links.get(0).entities());
+        assertEquals(List.of(new AdminRelationPreview("10", "First")), links.get(0).entities());
+    }
+
+    @Test
+    void relationPreviewRepresentationCanCallTargetAdminModel() {
+        persistPost(10L, "First");
+        AdminRegisteredModel categoryModel = categoryModel(
+                List.of(TestModels.categoryNameField()),
+                List.of(postsLink(5, "#model.headline(#root)"))
+        );
+        AdminRegisteredModel postsModel = TestModels.model("posts", TestPost.class)
+                .adminModel(new PostAdminModel("Read: "))
+                .build();
+        AdminRelationLinkService service = service(categoryModel, postsModel);
+
+        List<AdminRelationLink> links = service.collectRelationLinks(categoryModel, category());
+
+        assertEquals(List.of(new AdminRelationPreview("10", "Read: First")), links.get(0).entities());
     }
 
     private TestCategory category() {
         return em.find(TestCategory.class, 1L);
+    }
+
+    private void persistPost(long id, @Nullable String title) {
+        JpaTestUtils.inTransaction(
+                jpa.emf(),
+                txEm -> txEm.persist(new TestPost(id, txEm.getReference(TestCategory.class, 1L), title))
+        );
     }
 
     private AdminModelLink postsLink(int preview) {
@@ -191,5 +209,12 @@ class AdminRelationLinkServiceTest {
                 .listFields(listFields)
                 .links(links)
                 .build();
+    }
+
+    private record PostAdminModel(String prefix) {
+
+        public String headline(TestPost post) {
+            return prefix + post.getTitle();
+        }
     }
 }

@@ -215,6 +215,7 @@ import java.util.stream.Collectors;
         int priority = getPriority(annotatedClass, targetClass);
         AdminRegisteredModel model = new AdminRegisteredModel(
                 modelName,
+                adminModelBean == null ? null : adminModelBean.instance(),
                 priority,
                 label,
                 entityDetails,
@@ -487,7 +488,11 @@ import java.util.stream.Collectors;
                                 descriptor -> constructAdminModel(descriptor, relationTargets),
                                 Collectors.toList())
                 ));
-        return new AdminModelRegistryImpl(models);
+        AdminModelRegistry registry = new AdminModelRegistryImpl(models);
+        models.values().stream()
+                .flatMap(List::stream)
+                .forEach(model -> validateLinks(model, registry));
+        return registry;
     }
 
     /**
@@ -512,6 +517,31 @@ import java.util.stream.Collectors;
                 .findFirst()
                 .orElse(null);
         return new RelationTarget(sortedDescriptors.get(0).modelName(), search);
+    }
+
+    /**
+     * Logs links to unregistered targets, and rejects a representation using {@code #model}
+     * when the target has no admin model instance.
+     */
+    private static void validateLinks(AdminRegisteredModel model, AdminModelRegistry registry) {
+        for (AdminModelLink link : model.links()) {
+            AdminRegisteredModel target = registry.findByEntityClass(link.target()).orElse(null);
+            if (target == null) {
+                // The target's admin model may be registered conditionally, e.g., behind a @Profile
+                LOG.warn(
+                        "Admin model {} has a link to {}, which is not registered as an admin model; the link will not be shown",
+                        model.modelName(), link.target().getName()
+                );
+            } else if (link.usesTargetAdminModel() && target.adminModel() == null) {
+                throw new AdminConfigurationException(
+                        "Admin model " + model.modelName() + " has a link to " + link.target().getName()
+                                + " whose representation uses #model, but the target admin model "
+                                + target.modelName() + " is declared directly on the entity and has no instance."
+                                + " Declare it on a separate class with @AdminModel(entity = ...),"
+                                + " or remove #model from the representation."
+                );
+            }
+        }
     }
 
     private record AdminModelDescriptor(
